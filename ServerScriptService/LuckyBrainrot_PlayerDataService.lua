@@ -800,7 +800,29 @@ end
 
 -- PLAYER JOIN
 local function startPlayerSession(player)
-    activeSessions[player.UserId] = player
+    local userId = player.UserId
+    local previousFinalSave = finalSaveStates[userId]
+
+    -- If the same user reconnects to this server while their previous final
+    -- save is still running, finish that save before loading a new snapshot.
+    if previousFinalSave and not previousFinalSave.done then
+        local waitUntil = os.clock() + FINAL_SAVE_WINDOW
+
+        while not previousFinalSave.done and os.clock() < waitUntil do
+            task.wait(0.05)
+        end
+
+        if not previousFinalSave.done then
+            warn("[DATA] Rejoin blocked; previous final save is still running:", player.Name)
+            player:Kick("Your previous data save is still finishing. Please rejoin.")
+            return
+        end
+    end
+
+    -- A completed save belongs to the previous Player instance. Clear it
+    -- before registering a fresh session for the same UserId.
+    finalSaveStates[userId] = nil
+    activeSessions[userId] = player
     task.spawn(loadPlayer, player)
 end
 
