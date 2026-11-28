@@ -3,6 +3,7 @@
 -- Existing save format is preserved: inventory + deployed slots are saved as one total.
 
 local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local root = workspace:WaitForChild("LuckyBrainrot")
@@ -142,7 +143,9 @@ local function restorePlayer(player)
     end
 
     if player:GetAttribute("DataWasNew") == true then
-        print("[GARDEN RESTORE] Skipped: new profile has no saved Garden Brainrots:", player.Name)
+        player:SetAttribute("SavedGardenSlots", "[]")
+        player:SetAttribute("GardenRestoreComplete", true)
+        print("[GARDEN RESTORE V2] NEW PROFILE: empty Garden:", player.Name)
         finish()
         return
     end
@@ -181,67 +184,121 @@ local function restorePlayer(player)
         end
     end
 
-    local restored = 0
-    local slotIndex = 1
+    local savedLayout
+    local rawLayout = player:GetAttribute("SavedGardenSlots")
 
-    for _, id in ipairs(OrderedIds) do
-        if slotIndex > #emptySlots then
-            break
+    if type(rawLayout) == "string" and rawLayout ~= "" then
+        local decodeOk, decoded = pcall(function()
+            return HttpService:JSONDecode(rawLayout)
+        end)
+
+        if decodeOk and type(decoded) == "table" then
+            savedLayout = decoded
+        end
+    end
+
+    local isLegacyLayout = savedLayout == nil
+    local fallbackCursor = 1
+
+    local function nextLegacyBrainrotId()
+        for offset = 0, #OrderedIds - 1 do
+            local index = ((fallbackCursor + offset - 1) % #OrderedIds) + 1
+            local id = OrderedIds[index]
+            local item = inventory:FindFirstChild(id)
+
+            if item and item:IsA("IntValue") and item.Value > 0 then
+                fallbackCursor = (index % #OrderedIds) + 1
+                return id
+            end
         end
 
-        local data = Brainrots[id]
-        local item = inventory:FindFirstChild(id)
+        return nil
+    end
 
-        if data and item and item:IsA("IntValue") and item.Value > 0 then
-            print("[GARDEN RESTORE] SOURCE:", id, "x" .. tostring(item.Value))
-            while item.Value > 0 and slotIndex <= #emptySlots do
-                if player.Parent ~= Players or getGarden(player) ~= garden then
-                    warn("[GARDEN RESTORE] Ownership changed during restore:", player.Name)
-                    finish()
-                    return
-                end
+    local restored = 0
+    local restoredLayout = {}
 
-                local slot = emptySlots[slotIndex]
-                slotIndex += 1
+    for slotIndex, slot in ipairs(slots) do
+        restoredLayout[slotIndex] = ""
 
-                -- Populate metadata first; Occupied is set only after model creation.
-                slot:SetAttribute("BrainrotId", id)
-                slot:SetAttribute("BrainrotName", data.Name)
-                slot:SetAttribute("MoneyPerSecond", data.Money)
-                slot:SetAttribute("Rarity", data.Rarity)
+        if player.Parent ~= Players or getGarden(player) ~= garden then
+            warn("[GARDEN RESTORE V2] Ownership changed during restore:", player.Name)
+            finish()
+            return
+        end
 
-                local ok, model = pcall(function()
-                    return ModelFactory.Create(slot, {
-                        Id = id,
-                        Name = data.Name,
-                        Money = data.Money,
-                        Rarity = data.Rarity,
-                        Odds = data.Odds,
-                        Emoji = data.Emoji,
-                        Color = data.Color
-                    })
-                end)
+        local id
+        if isLegacyLayout then
+            -- Old saves kept only total counts. Spread types evenly once,
+            -- instead of filling all slots with the first catalog item.
+            id = nextLegacyBrainrotId()
+        else
+            id = savedLayout[slotIndex]
+        end
 
-                if not ok or not model or model:GetAttribute("BrainrotId") ~= id then
-                    if model and model.Parent then
-                        model:Destroy()
-                    end
-                    slot:SetAttribute("BrainrotId", "")
-                    slot:SetAttribute("BrainrotName", "")
-                    slot:SetAttribute("MoneyPerSecond", 0)
-                    slot:SetAttribute("Rarity", "")
-                    warn("[GARDEN RESTORE] Model creation failed:", id, model)
-                    break
-                end
+        local data = type(id) == "string" and Brainrots[id] or nil
+        local item = data and inventory:FindFirstChild(id)
 
+        if data and item and item:IsA("IntValue") and item.Value > 0
+            and slot:GetAttribute("Occupied") ~= true then
+
+            slot:SetAttribute("BrainrotId", id)
+            slot:SetAttribute("BrainrotName", data.Name)
+            slot:SetAttribute("MoneyPerSecond", data.Money)
+            slot:SetAttribute("Rarity", data.Rarity)
+
+            local ok, model = pcall(function()
+                return ModelFactory.Create(slot, {
+                    Id = id,
+                    Name = data.Name,
+                    Money = data.Money,
+                    Rarity = data.Rarity,
+                    Odds = data.Odds,
+                    Emoji = data.Emoji,
+                    Color = data.Color
+                })
+            end)
+
+            if ok and model and model:GetAttribute("BrainrotId") == id then
                 slot:SetAttribute("Occupied", true)
                 item.Value -= 1
                 updatePrompt(slot, data)
                 restored += 1
-                print("[GARDEN RESTORE] VERIFIED:", id, "->", slot.Name)
+                restoredLayout[slotIndex] = id
+                print("[GARDEN RESTORE V2] VERIFIED:", id, "->", slot.Name)
+            else
+                if model and model.Parent then
+                    model:Destroy()
+                end
+                slot:SetAttribute("Occupied", false)
+                slot:SetAttribute("BrainrotId", "")
+                slot:SetAttribute("BrainrotName", "")
+                slot:SetAttribute("MoneyPerSecond", 0)
+                slot:SetAttribute("Rarity", "")
+                warn("[GARDEN RESTORE V2] Model creation failed:", id, model)
             end
         end
     end
+
+    local encodeOk, encodedLayout = pcall(function()
+        return HttpService:JSONEncode(restoredLayout)
+    end)
+
+    if encodeOk then
+        player:SetAttribute("SavedGardenSlots", encodedLayout)
+    end
+    player:SetAttribute("GardenRestoreComplete", true)
+
+    print(
+        "[GARDEN RESTORE V2] Layout:",
+        isLegacyLayout and "LEGACY BALANCED MIGRATION" or "SAVED SLOT MAP"
+    )
+    print(string.format(
+        "[GARDEN RESTORE V2] %s restored %d/%d Brainrots",
+        player.Name,
+        restored,
+        #slots
+    ))
 
     print(string.format(
         "[GARDEN RESTORE] %s restored %d/%d Brainrots",
@@ -251,7 +308,7 @@ local function restorePlayer(player)
     ))
 
     if restored > 0 then
-        print("[GARDEN RESTORE] Garden:", garden.Name)
+        print("[GARDEN RESTORE V2] Garden:", garden.Name)
     end
 
     finish()
