@@ -104,6 +104,13 @@ local function getInventory(player)
 end
 
 local function saveGardenLayout(player, garden)
+    -- Never overwrite a previously saved layout with an empty Garden while
+    -- the asynchronous restore is still waiting/running.
+    if player:GetAttribute("GardenRestoreComplete") ~= true then
+        print("[GARDEN] Kept saved layout; restore has not completed:", player.Name)
+        return
+    end
+
     local slots = {}
 
     for _, child in ipairs(garden:GetChildren()) do
