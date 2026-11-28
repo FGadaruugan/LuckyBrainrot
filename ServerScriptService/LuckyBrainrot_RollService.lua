@@ -284,6 +284,9 @@ RollRemote.OnServerInvoke = function(player)
         item.Parent = inventory
     end
 
+    -- Permanently unlock this Brainrot in the Collection Book.
+    player:SetAttribute("Collection_" .. brainrot.Id, true)
+
     item.Value += 1
 
     print(
