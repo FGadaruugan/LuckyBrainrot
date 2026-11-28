@@ -141,6 +141,12 @@ local function restorePlayer(player)
         return
     end
 
+    if player:GetAttribute("DataWasNew") == true then
+        print("[GARDEN RESTORE] Skipped: new profile has no saved Garden Brainrots:", player.Name)
+        finish()
+        return
+    end
+
     -- GardenService assigns the Garden independently; wait for its ownership.
     local gardenDeadline = os.clock() + 20
     local garden
@@ -187,6 +193,7 @@ local function restorePlayer(player)
         local item = inventory:FindFirstChild(id)
 
         if data and item and item:IsA("IntValue") and item.Value > 0 then
+            print("[GARDEN RESTORE] SOURCE:", id, "x" .. tostring(item.Value))
             while item.Value > 0 and slotIndex <= #emptySlots do
                 if player.Parent ~= Players or getGarden(player) ~= garden then
                     warn("[GARDEN RESTORE] Ownership changed during restore:", player.Name)
@@ -215,7 +222,10 @@ local function restorePlayer(player)
                     })
                 end)
 
-                if not ok or not model then
+                if not ok or not model or model:GetAttribute("BrainrotId") ~= id then
+                    if model and model.Parent then
+                        model:Destroy()
+                    end
                     slot:SetAttribute("BrainrotId", "")
                     slot:SetAttribute("BrainrotName", "")
                     slot:SetAttribute("MoneyPerSecond", 0)
@@ -228,6 +238,7 @@ local function restorePlayer(player)
                 item.Value -= 1
                 updatePrompt(slot, data)
                 restored += 1
+                print("[GARDEN RESTORE] VERIFIED:", id, "->", slot.Name)
             end
         end
     end
