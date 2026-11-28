@@ -4,6 +4,7 @@
 
 local Players = game:GetService("Players")
 local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 
 local Store = DataStoreService:GetDataStore("LuckyBrainrot_PlayerData_v1")
 
@@ -149,6 +150,13 @@ local function setupTracking(player, money, inventory)
         end)
     )
 
+    table.insert(
+        connections,
+        player:GetAttributeChangedSignal("SavedGardenSlots"):Connect(function()
+            markDirty(player)
+        end)
+    )
+
     for _, id in ipairs(OrderedIds) do
         table.insert(
             connections,
@@ -229,6 +237,8 @@ local function applyData(player, data)
     if data == nil then
         player:SetAttribute("DataWasNew", true)
         player:SetAttribute("DataProfileState", "NEW")
+        player:SetAttribute("SavedGardenSlots", "[]")
+        player:SetAttribute("GardenRestoreComplete", false)
         print("[DATA] NEW PROFILE: empty Money and Brainrot inventory:", player.Name)
         return true
     end
@@ -239,6 +249,14 @@ local function applyData(player, data)
 
     player:SetAttribute("DataWasNew", false)
     player:SetAttribute("DataProfileState", "EXISTING")
+    player:SetAttribute("GardenRestoreComplete", false)
+
+    if type(data.GardenSlots) == "string" then
+        player:SetAttribute("SavedGardenSlots", data.GardenSlots)
+    else
+        -- Legacy saves have no slot map; GardenRestore will do a balanced migration.
+        player:SetAttribute("SavedGardenSlots", nil)
+    end
 
     money.Value = math.max(0, tonumber(data.Money) or 0)
 
@@ -434,6 +452,61 @@ local function collectDiscoveredBrainrots(player, ownedCounts)
     return discovered
 end
 
+local function buildGardenSlotsSnapshot(player)
+    -- Only read the live Garden after restore has completed. During initial
+    -- load the assigned Garden is still empty and must not erase saved slots.
+    if player:GetAttribute("GardenRestoreComplete") == true then
+        local root = workspace:FindFirstChild("LuckyBrainrot")
+        local gardens = root and root:FindFirstChild("Gardens")
+
+        if gardens then
+            for _, garden in ipairs(gardens:GetChildren()) do
+                if garden:GetAttribute("OwnerUserId") == player.UserId then
+                    local slots = {}
+
+                    for _, child in ipairs(garden:GetChildren()) do
+                        if child:IsA("BasePart") and child.Name:match("^Slot%d+$") then
+                            table.insert(slots, child)
+                        end
+                    end
+
+                    table.sort(slots, function(a, b)
+                        local aNumber = tonumber(a.Name:match("%d+")) or 0
+                        local bNumber = tonumber(b.Name:match("%d+")) or 0
+                        return aNumber < bNumber
+                    end)
+
+                    local layout = {}
+                    for index, slot in ipairs(slots) do
+                        local id = slot:GetAttribute("BrainrotId")
+                        if slot:GetAttribute("Occupied") == true
+                            and type(id) == "string"
+                            and Meta[id] then
+                            layout[index] = id
+                        else
+                            layout[index] = ""
+                        end
+                    end
+
+                    local ok, encoded = pcall(function()
+                        return HttpService:JSONEncode(layout)
+                    end)
+
+                    if ok then
+                        if player:GetAttribute("SavedGardenSlots") ~= encoded then
+                            player:SetAttribute("SavedGardenSlots", encoded)
+                        end
+                        return encoded
+                    end
+                end
+            end
+        end
+    end
+
+    local stored = player:GetAttribute("SavedGardenSlots")
+    return type(stored) == "string" and stored or ""
+end
+
 local function buildPayload(player, money)
     local level = math.clamp(
         math.floor(tonumber(player:GetAttribute("RollUpgradeLevel")) or 0),
@@ -451,6 +524,7 @@ local function buildPayload(player, money)
         RollUpgradeLevel = level,
         Brainrots = ownedCounts,
         DiscoveredBrainrots = discoveredBrainrots,
+        GardenSlots = buildGardenSlotsSnapshot(player),
         UpdatedAt = os.time()
     }
 end
@@ -458,7 +532,8 @@ end
 local function makeSignature(payload)
     local parts = {
         string.format("Money=%.2f", tonumber(payload.Money) or 0),
-        "Level=" .. tostring(payload.RollUpgradeLevel or 0)
+        "Level=" .. tostring(payload.RollUpgradeLevel or 0),
+        "GardenSlots=" .. tostring(payload.GardenSlots or "")
     }
 
     for _, id in ipairs(OrderedIds) do
