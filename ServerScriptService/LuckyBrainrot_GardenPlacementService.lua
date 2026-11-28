@@ -204,6 +204,8 @@ local function prepareSlot(slot)
             end
 
             item.Value += 1
+            item:SetAttribute("DisplayName", data.Name)
+            item:SetAttribute("MoneyPerSecond", data.Money)
 
             local placed = slot:FindFirstChild("PlacedBrainrot")
             if placed then placed:Destroy() end
@@ -296,26 +298,6 @@ SelectRemote.OnServerEvent:Connect(function(player, brainrotId)
     message(player, "Selected: " .. Catalog[brainrotId].Name)
 end)
 
--- MONEY PER SECOND
-local function calculateIncome(player)
-    local garden = getOwnedGarden(player)
-    if not garden then return 0 end
-
-    local total = 0
-
-    for _, slot in ipairs(garden:GetChildren()) do
-        if slot.Name:match("^Slot%d+$")
-            and slot:GetAttribute("Occupied") == true then
-
-            total += tonumber(
-                slot:GetAttribute("MoneyPerSecond")
-            ) or 0
-        end
-    end
-
-    return total
-end
-
 -- PLAYER SETUP
 local function setupPlayer(player)
     getMoney(player)
@@ -332,22 +314,4 @@ for _, player in ipairs(Players:GetPlayers()) do
     setupPlayer(player)
 end
 
--- SERVER INCOME LOOP
-task.spawn(function()
-    while true do
-        local dt = task.wait(1)
-
-        for _, player in ipairs(Players:GetPlayers()) do
-            local money = getMoney(player)
-            local income = calculateIncome(player)
-
-            if income > 0 then
-                money.Value = math.floor(
-                    (money.Value + income * dt) * 100 + 0.5
-                ) / 100
-            end
-        end
-    end
-end)
-
-print("[LUCKY BRAINROT] GARDEN PLACEMENT + MONEY/S STARTED")
+print("[LUCKY BRAINROT] GARDEN PLACEMENT SERVICE STARTED")
