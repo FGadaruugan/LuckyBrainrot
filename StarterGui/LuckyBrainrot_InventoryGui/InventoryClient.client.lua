@@ -1,5 +1,6 @@
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
 local remotes = RS:WaitForChild("LuckyBrainrotRemotes")
@@ -56,6 +57,12 @@ local SellValues = {
     TungTungTungSahur = 3750,
     TrippiTroppi = 12500
 }
+
+local function isCompactLayout()
+    local camera = workspace.CurrentCamera
+    local viewport = camera and camera.ViewportSize or Vector2.new(1280, 720)
+    return UserInputService.TouchEnabled or viewport.X <= 620
+end
 
 local function formatMoney(value)
     value = tonumber(value) or 0
@@ -252,7 +259,8 @@ function rebuildInventory()
 
         local row = Instance.new("Frame")
         row.Name = "ItemRow_" .. item.Name
-        row.Size = UDim2.new(1, -8, 0, 110)
+        local compact = isCompactLayout()
+        row.Size = UDim2.new(1, -8, 0, compact and 124 or 110)
         row.BackgroundTransparency = 1
         row.BorderSizePixel = 0
         row.LayoutOrder = index
@@ -260,7 +268,7 @@ function rebuildInventory()
 
         local button = Instance.new("TextButton")
         button.Name = "ItemCard_" .. item.Name
-        button.Size = UDim2.new(1, 0, 0, 70)
+        button.Size = UDim2.new(1, 0, 0, compact and 72 or 70)
         button.Position = UDim2.new(0, 0, 0, 0)
         button.BorderSizePixel = 0
         button.AutoButtonColor = true
@@ -278,7 +286,7 @@ function rebuildInventory()
             formatMoney(income * item.Value)
         )
         button.TextColor3 = Color3.fromRGB(245, 248, 255)
-        button.TextSize = 13
+        button.TextSize = compact and 11 or 13
         button.Font = Enum.Font.GothamBold
         button.TextWrapped = true
         button.TextXAlignment = Enum.TextXAlignment.Left
@@ -286,7 +294,7 @@ function rebuildInventory()
         button.Parent = row
 
         local padding = Instance.new("UIPadding")
-        padding.PaddingLeft = UDim.new(0, 12)
+        padding.PaddingLeft = UDim.new(0, compact and 9 or 12)
         padding.PaddingRight = UDim.new(0, 8)
         padding.Parent = button
 
@@ -307,13 +315,13 @@ function rebuildInventory()
 
         local sellOne = Instance.new("TextButton")
         sellOne.Name = "SellOneButton"
-        sellOne.Position = UDim2.new(0, 0, 0, 76)
-        sellOne.Size = UDim2.new(0.49, -3, 0, 29)
+        sellOne.Position = UDim2.new(0, 0, 0, compact and 78 or 76)
+        sellOne.Size = UDim2.new(0.49, -3, 0, compact and 40 or 29)
         sellOne.BackgroundColor3 = Color3.fromRGB(38, 145, 100)
         sellOne.BorderSizePixel = 0
-        sellOne.Text = "SELL 1  " .. formatMoney(unitSellPrice)
+        sellOne.Text = compact and "SELL 1" or ("SELL 1  " .. formatMoney(unitSellPrice))
         sellOne.TextColor3 = Color3.fromRGB(255, 255, 255)
-        sellOne.TextSize = 11
+        sellOne.TextSize = compact and 12 or 11
         sellOne.Font = Enum.Font.GothamBold
         sellOne.Parent = row
 
@@ -327,11 +335,11 @@ function rebuildInventory()
 
         local sellAll = Instance.new("TextButton")
         sellAll.Name = "SellAllButton"
-        sellAll.Position = UDim2.new(0.51, 3, 0, 76)
-        sellAll.Size = UDim2.new(0.49, -3, 0, 29)
+        sellAll.Position = UDim2.new(0.51, 3, 0, compact and 78 or 76)
+        sellAll.Size = UDim2.new(0.49, -3, 0, compact and 40 or 29)
         sellAll.BackgroundColor3 = Color3.fromRGB(190, 95, 65)
         sellAll.BorderSizePixel = 0
-        sellAll.Text = "SELL ALL  " .. formatMoney(unitSellPrice * item.Value)
+        sellAll.Text = compact and "SELL ALL" or ("SELL ALL  " .. formatMoney(unitSellPrice * item.Value))
         sellAll.TextColor3 = Color3.fromRGB(255, 255, 255)
         sellAll.TextSize = 11
         sellAll.Font = Enum.Font.GothamBold
@@ -355,7 +363,7 @@ function rebuildInventory()
             task.delay(3, function()
                 if confirmingAll[item.Name] and sellAll.Parent then
                     confirmingAll[item.Name] = nil
-                    sellAll.Text = "SELL ALL  " .. formatMoney(unitSellPrice * item.Value)
+                    sellAll.Text = compact and "SELL ALL" or ("SELL ALL  " .. formatMoney(unitSellPrice * item.Value))
                     sellAll.BackgroundColor3 = Color3.fromRGB(190, 95, 65)
                 end
             end)
@@ -450,4 +458,15 @@ if not layout then
     layout.Parent = list
 end
 
-print("[LUCKY BRAINROT] INVENTORY CLIENT TASK 12 READY")
+local camera = workspace.CurrentCamera
+if camera then
+    camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+        task.defer(function()
+            if inventory then
+                rebuildInventory()
+            end
+        end)
+    end)
+end
+
+print("[LUCKY BRAINROT] INVENTORY CLIENT TASK 12 MOBILE READY")
