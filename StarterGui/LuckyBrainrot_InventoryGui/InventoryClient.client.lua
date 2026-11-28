@@ -19,6 +19,7 @@ local inventory = nil
 local folderConnections = {}
 local itemConnections = {}
 local messageVersion = 0
+local rebuildInventory
 
 local RarityColors = {
     Common = Color3.fromRGB(170, 180, 195),
