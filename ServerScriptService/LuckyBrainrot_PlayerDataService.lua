@@ -1,12 +1,23 @@
+-- LUCKY BRAINROT DATA SAVE V2
+-- Reliable loading, retrying saves, dirty tracking and staggered autosaves.
+-- Keeps the existing LuckyBrainrot_PlayerData_v1 DataStore for compatibility.
+
 local Players = game:GetService("Players")
 local DataStoreService = game:GetService("DataStoreService")
 
-local Store = DataStoreService:GetDataStore(
-    "LuckyBrainrot_PlayerData_v1"
-)
+local Store = DataStoreService:GetDataStore("LuckyBrainrot_PlayerData_v1")
 
 local loaded = {}
 local saving = {}
+local dirty = {}
+local lastSavedSignature = {}
+local trackingConnections = {}
+
+local MAX_RETRIES = 4
+local AUTOSAVE_INTERVAL = 45
+local AUTOSAVE_STAGGER = 1
+local SAVE_WAIT_TIMEOUT = 30
+local rng = Random.new()
 
 local UpgradeLuck = {1, 2, 5, 10}
 
@@ -69,15 +80,122 @@ local Meta = {
     }
 }
 
+local OrderedIds = {
+    "NoobiniPizzanini",
+    "LiriliLarila",
+    "BrrBrrPatapim",
+    "TralaleroTralala",
+    "BombardiroCrocodilo",
+    "CappuccinoAssassino",
+    "TungTungTungSahur",
+    "TrippiTroppi"
+}
+
+local function disconnectTracking(userId)
+    local connections = trackingConnections[userId]
+    if not connections then
+        return
+    end
+
+    for _, connection in ipairs(connections) do
+        connection:Disconnect()
+    end
+
+    trackingConnections[userId] = nil
+end
+
+local function markDirty(player)
+    if loaded[player.UserId] then
+        dirty[player.UserId] = true
+    end
+end
+
+local function connectInventoryItem(player, item, connections)
+    if not item:IsA("IntValue") then
+        return
+    end
+
+    table.insert(
+        connections,
+        item:GetPropertyChangedSignal("Value"):Connect(function()
+            markDirty(player)
+        end)
+    )
+end
+
+local function setupTracking(player, money, inventory)
+    local userId = player.UserId
+    disconnectTracking(userId)
+
+    local connections = {}
+    trackingConnections[userId] = connections
+
+    table.insert(
+        connections,
+        money:GetPropertyChangedSignal("Value"):Connect(function()
+            markDirty(player)
+        end)
+    )
+
+    table.insert(
+        connections,
+        player:GetAttributeChangedSignal("RollUpgradeLevel"):Connect(function()
+            markDirty(player)
+        end)
+    )
+
+    for _, id in ipairs(OrderedIds) do
+        table.insert(
+            connections,
+            player:GetAttributeChangedSignal("Collection_" .. id):Connect(function()
+                markDirty(player)
+            end)
+        )
+    end
+
+    table.insert(
+        connections,
+        inventory.ChildAdded:Connect(function(item)
+            connectInventoryItem(player, item, connections)
+            markDirty(player)
+        end)
+    )
+
+    table.insert(
+        connections,
+        inventory.ChildRemoved:Connect(function()
+            markDirty(player)
+        end)
+    )
+
+    for _, item in ipairs(inventory:GetChildren()) do
+        connectInventoryItem(player, item, connections)
+    end
+end
+
 local function getObjects(player)
     local stats = player:WaitForChild("leaderstats", 20)
-    if not stats then return nil end
+    if not stats then
+        return nil
+    end
 
     local money = stats:WaitForChild("Money", 20)
-    if not money then return nil end
+    if not money then
+        return nil
+    end
 
     local inventory = player:WaitForChild("BrainrotInventory", 20)
-    if not inventory then return nil end
+    if not inventory then
+        return nil
+    end
+
+    if not (money:IsA("IntValue") or money:IsA("NumberValue")) then
+        return nil
+    end
+
+    if not inventory:IsA("Folder") then
+        return nil
+    end
 
     return money, inventory
 end
@@ -93,16 +211,16 @@ local function applyData(player, data)
 
         local level = math.clamp(
             math.floor(tonumber(data.RollUpgradeLevel) or 0),
-            0, 3
+            0,
+            3
         )
 
         player:SetAttribute("RollUpgradeLevel", level)
         player:SetAttribute("RollLuckMultiplier", UpgradeLuck[level + 1])
 
-        -- Restore permanent Collection unlocks.
-        -- Backward compatibility: old saves did not contain this field,
-        -- so every previously owned Brainrot is unlocked automatically.
+        -- Permanent Collection unlocks, with migration from old saves.
         local discovered = data.DiscoveredBrainrots
+
         if type(discovered) == "table" then
             for id, isUnlocked in pairs(discovered) do
                 if Meta[id] and isUnlocked == true then
@@ -117,7 +235,7 @@ local function applyData(player, data)
             end
         end
 
-        -- Restore inventory
+        -- Restore inventory safely.
         if type(data.Brainrots) == "table" then
             for id, count in pairs(data.Brainrots) do
                 local meta = Meta[id]
@@ -130,20 +248,24 @@ local function applyData(player, data)
                 if meta and amount > 0 then
                     local item = inventory:FindFirstChild(id)
 
+                    if item and not item:IsA("IntValue") then
+                        item:Destroy()
+                        item = nil
+                    end
+
                     if not item then
                         item = Instance.new("IntValue")
                         item.Name = id
+                        item.Value = 0
                         item.Parent = inventory
                     end
 
-                    if item:IsA("IntValue") then
-                        item.Value = amount
-                        item:SetAttribute("DisplayName", meta.Name)
-                        item:SetAttribute("Rarity", meta.Rarity)
-                        item:SetAttribute("Odds", meta.Odds)
-                        item:SetAttribute("MoneyPerSecond", meta.Money)
-                        item:SetAttribute("Emoji", meta.Emoji)
-                    end
+                    item.Value = amount
+                    item:SetAttribute("DisplayName", meta.Name)
+                    item:SetAttribute("Rarity", meta.Rarity)
+                    item:SetAttribute("Odds", meta.Odds)
+                    item:SetAttribute("MoneyPerSecond", meta.Money)
+                    item:SetAttribute("Emoji", meta.Emoji)
                 end
             end
         end
@@ -152,60 +274,63 @@ local function applyData(player, data)
     return true
 end
 
-local function loadPlayer(player)
-    player:SetAttribute("DataLoaded", false)
-    player:SetAttribute("DataLoadFailed", false)
+local function waitForBudget(requestType)
+    local started = os.clock()
 
-    -- Let the existing game services create their folders first
-    local money, inventory = getObjects(player)
+    while os.clock() - started < 6 do
+        local ok, budget = pcall(function()
+            return DataStoreService:GetRequestBudgetForRequestType(requestType)
+        end)
 
-    if not money then
-        warn("[DATA] Player objects not ready:", player.Name)
-        player:SetAttribute("DataLoadFailed", true)
-        player:SetAttribute("DataLoaded", true)
-        return
+        if not ok or type(budget) ~= "number" or budget >= 1 then
+            return
+        end
+
+        task.wait(0.25)
+    end
+end
+
+local function retryDelay(attempt)
+    local exponential = math.min(2 ^ (attempt - 1), 8)
+    return exponential + rng:NextNumber(0.1, 0.4)
+end
+
+local function loadWithRetries(key, player)
+    local lastError
+
+    for attempt = 1, MAX_RETRIES do
+        waitForBudget(Enum.DataStoreRequestType.GetAsync)
+
+        local success, result = pcall(function()
+            return Store:GetAsync(key)
+        end)
+
+        if success then
+            return true, result
+        end
+
+        lastError = result
+        warn(
+            string.format(
+                "[DATA] LOAD RETRY %d/%d for %s: %s",
+                attempt,
+                MAX_RETRIES,
+                player.Name,
+                tostring(result)
+            )
+        )
+
+        if attempt < MAX_RETRIES then
+            task.wait(retryDelay(attempt))
+        end
     end
 
-    local key = "Player_" .. player.UserId
-
-    local success, data = pcall(function()
-        return Store:GetAsync(key)
-    end)
-
-    if not success then
-        warn("[DATA] LOAD FAILED for", player.Name, data)
-        player:SetAttribute("DataLoadFailed", true)
-        player:SetAttribute("DataLoaded", true)
-        return
-    end
-
-    if data ~= nil and type(data) ~= "table" then
-        warn("[DATA] Invalid saved data for", player.Name)
-        player:SetAttribute("DataLoadFailed", true)
-        player:SetAttribute("DataLoaded", true)
-        return
-    end
-
-    local applied = applyData(player, data)
-
-    if not applied then
-        warn("[DATA] APPLY FAILED:", player.Name)
-        player:SetAttribute("DataLoadFailed", true)
-        player:SetAttribute("DataLoaded", true)
-        return
-    end
-
-    loaded[player.UserId] = true
-    player:SetAttribute("DataLoaded", true)
-    player:SetAttribute("DataLoadFailed", false)
-
-    print("[DATA] Loaded:", player.Name)
+    return false, lastError
 end
 
 local function collectBrainrots(player)
     local counts = {}
 
-    -- Inventory Brainrots
     local inventory = player:FindFirstChild("BrainrotInventory")
 
     if inventory then
@@ -214,13 +339,12 @@ local function collectBrainrots(player)
                 and Meta[item.Name]
                 and item.Value > 0 then
 
-                counts[item.Name] = (counts[item.Name] or 0)
-                    + item.Value
+                counts[item.Name] = (counts[item.Name] or 0) + item.Value
             end
         end
     end
 
-    -- Also count Brainrots currently placed in the player's Garden
+    -- Include Brainrots deployed in the player's own Garden.
     local root = workspace:FindFirstChild("LuckyBrainrot")
     local gardens = root and root:FindFirstChild("Gardens")
 
@@ -248,32 +372,121 @@ end
 local function collectDiscoveredBrainrots(player, ownedCounts)
     local discovered = {}
 
-    for id in pairs(Meta) do
-        local alreadyUnlocked =
+    for _, id in ipairs(OrderedIds) do
+        local unlocked =
             player:GetAttribute("Collection_" .. id) == true
-        local currentlyOwned =
-            (tonumber(ownedCounts[id]) or 0) > 0
+            or (tonumber(ownedCounts[id]) or 0) > 0
 
-        if alreadyUnlocked or currentlyOwned then
+        if unlocked then
             discovered[id] = true
-            player:SetAttribute("Collection_" .. id, true)
+
+            if player:GetAttribute("Collection_" .. id) ~= true then
+                player:SetAttribute("Collection_" .. id, true)
+            end
         end
     end
 
     return discovered
 end
 
-local function savePlayer(player)
+local function buildPayload(player, money)
+    local level = math.clamp(
+        math.floor(tonumber(player:GetAttribute("RollUpgradeLevel")) or 0),
+        0,
+        3
+    )
+
+    local ownedCounts = collectBrainrots(player)
+    local discoveredBrainrots =
+        collectDiscoveredBrainrots(player, ownedCounts)
+
+    return {
+        Version = 2,
+        Money = math.max(0, tonumber(money.Value) or 0),
+        RollUpgradeLevel = level,
+        Brainrots = ownedCounts,
+        DiscoveredBrainrots = discoveredBrainrots,
+        UpdatedAt = os.time()
+    }
+end
+
+local function makeSignature(payload)
+    local parts = {
+        string.format("Money=%.2f", tonumber(payload.Money) or 0),
+        "Level=" .. tostring(payload.RollUpgradeLevel or 0)
+    }
+
+    for _, id in ipairs(OrderedIds) do
+        local count = tonumber(payload.Brainrots[id]) or 0
+        local discovered = payload.DiscoveredBrainrots[id] == true and "1" or "0"
+
+        table.insert(
+            parts,
+            id .. ":" .. tostring(count) .. ":" .. discovered
+        )
+    end
+
+    return table.concat(parts, "|")
+end
+
+local function saveWithRetries(key, payload, player)
+    local lastError
+
+    for attempt = 1, MAX_RETRIES do
+        waitForBudget(Enum.DataStoreRequestType.UpdateAsync)
+
+        local success, result = pcall(function()
+            return Store:UpdateAsync(key, function(oldData)
+                -- Preserve any extra fields written by future game systems.
+                local merged = {}
+
+                if type(oldData) == "table" then
+                    for field, value in pairs(oldData) do
+                        merged[field] = value
+                    end
+                end
+
+                for field, value in pairs(payload) do
+                    merged[field] = value
+                end
+
+                return merged
+            end)
+        end)
+
+        if success then
+            return true, result
+        end
+
+        lastError = result
+        warn(
+            string.format(
+                "[DATA] SAVE RETRY %d/%d for %s: %s",
+                attempt,
+                MAX_RETRIES,
+                player.Name,
+                tostring(result)
+            )
+        )
+
+        if attempt < MAX_RETRIES then
+            task.wait(retryDelay(attempt))
+        end
+    end
+
+    return false, lastError
+end
+
+local function savePlayer(player, force)
     local userId = player.UserId
 
     if not loaded[userId] then
-        warn("[DATA] Skipped save because data was not loaded:", player.Name)
+        warn("[DATA] Save skipped; player data is not loaded:", player.Name)
         return false
     end
 
-    -- Wait for an existing autosave/leave save instead of silently
-    -- skipping this save request.
-    local waitDeadline = os.clock() + 20
+    -- Serialize saves for this player instead of running overlapping writes.
+    local waitDeadline = os.clock() + SAVE_WAIT_TIMEOUT
 
     while saving[userId] do
         if os.clock() >= waitDeadline then
@@ -284,56 +497,171 @@ local function savePlayer(player)
         task.wait(0.1)
     end
 
-    -- The player may have failed loading or been cleaned up while waiting.
     if not loaded[userId] then
-        warn("[DATA] Save cancelled; data is not loaded:", player.Name)
         return false
     end
 
     saving[userId] = true
 
-    local money, inventory = getObjects(player)
+    local money = getObjects(player)
 
     if not money then
         saving[userId] = nil
+        warn("[DATA] SAVE ABORTED; player objects missing:", player.Name)
         return false
     end
-
-    local level = math.clamp(
-        math.floor(tonumber(player:GetAttribute("RollUpgradeLevel")) or 0),
-        0, 3
-    )
-
-    local ownedCounts = collectBrainrots(player)
-    local discoveredBrainrots =
-        collectDiscoveredBrainrots(player, ownedCounts)
-
-    local payload = {
-        Version = 2,
-        Money = math.max(0, money.Value),
-        RollUpgradeLevel = level,
-        Brainrots = ownedCounts,
-        DiscoveredBrainrots = discoveredBrainrots,
-        UpdatedAt = os.time()
-    }
 
     local key = "Player_" .. userId
+    local success = false
+    local savedSignature = nil
 
-    local success, err = pcall(function()
-        Store:UpdateAsync(key, function(oldData)
-            return payload
+    -- Rebuild the latest snapshot before every retry so changes made during
+    -- a previous failed request are included in the next attempt.
+    for attempt = 1, MAX_RETRIES do
+        if attempt > 1 then
+            task.wait(retryDelay(attempt - 1))
+        end
+
+        local payload = buildPayload(player, money)
+        local signature = makeSignature(payload)
+
+        if not force and signature == lastSavedSignature[userId] then
+            dirty[userId] = false
+            saving[userId] = nil
+            return true
+        end
+
+        waitForBudget(Enum.DataStoreRequestType.UpdateAsync)
+
+        local requestOk, result = pcall(function()
+            return Store:UpdateAsync(key, function(oldData)
+                local merged = {}
+
+                if type(oldData) == "table" then
+                    for field, value in pairs(oldData) do
+                        merged[field] = value
+                    end
+                end
+
+                for field, value in pairs(payload) do
+                    merged[field] = value
+                end
+
+                return merged
+            end)
         end)
-    end)
 
-    saving[userId] = nil
+        if requestOk then
+            success = true
+            savedSignature = signature
+            break
+        end
+
+        warn(
+            string.format(
+                "[DATA] SAVE RETRY %d/%d for %s: %s",
+                attempt,
+                MAX_RETRIES,
+                player.Name,
+                tostring(result)
+            )
+        )
+    end
 
     if success then
-        print("[DATA] Saved:", player.Name)
-        return true
+        lastSavedSignature[userId] = savedSignature
+
+        -- A change may have happened while UpdateAsync was yielding.
+        local currentPayload = buildPayload(player, money)
+        dirty[userId] =
+            makeSignature(currentPayload) ~= savedSignature
+
+        print(
+            "[DATA] SAVED:",
+            player.Name,
+            dirty[userId] and "(new changes queued)" or "(clean)"
+        )
     else
-        warn("[DATA] SAVE FAILED:", player.Name, err)
-        return false
+        dirty[userId] = true
+        warn("[DATA] SAVE FAILED AFTER RETRIES:", player.Name)
     end
+
+    saving[userId] = nil
+    return success
+end
+
+local function cleanupPlayer(player)
+    local userId = player.UserId
+
+    disconnectTracking(userId)
+    loaded[userId] = nil
+    dirty[userId] = nil
+    lastSavedSignature[userId] = nil
+    saving[userId] = nil
+end
+
+local function loadPlayer(player)
+    local userId = player.UserId
+
+    player:SetAttribute("DataLoaded", false)
+    player:SetAttribute("DataLoadFailed", false)
+
+    local money, inventory = getObjects(player)
+
+    if not money then
+        warn("[DATA] Player objects not ready:", player.Name)
+        player:SetAttribute("DataLoadFailed", true)
+        player:SetAttribute("DataLoaded", true)
+        return
+    end
+
+    setupTracking(player, money, inventory)
+
+    local key = "Player_" .. userId
+    local success, data = loadWithRetries(key, player)
+
+    if player.Parent ~= Players then
+        disconnectTracking(userId)
+        return
+    end
+
+    if not success then
+        warn("[DATA] LOAD FAILED AFTER RETRIES for", player.Name, data)
+        player:SetAttribute("DataLoadFailed", true)
+        player:SetAttribute("DataLoaded", true)
+        disconnectTracking(userId)
+        return
+    end
+
+    if data ~= nil and type(data) ~= "table" then
+        warn("[DATA] Invalid saved data for", player.Name)
+        player:SetAttribute("DataLoadFailed", true)
+        player:SetAttribute("DataLoaded", true)
+        disconnectTracking(userId)
+        return
+    end
+
+    local applied = applyData(player, data)
+
+    if not applied then
+        warn("[DATA] APPLY FAILED:", player.Name)
+        player:SetAttribute("DataLoadFailed", true)
+        player:SetAttribute("DataLoaded", true)
+        disconnectTracking(userId)
+        return
+    end
+
+    loaded[userId] = true
+    dirty[userId] = false
+
+    local currentMoney = getObjects(player)
+    local initialPayload = buildPayload(player, currentMoney)
+    lastSavedSignature[userId] = makeSignature(initialPayload)
+
+    player:SetAttribute("DataLoaded", true)
+    player:SetAttribute("DataLoadFailed", false)
+
+    print("[DATA] LOADED:", player.Name, "(retry-enabled)")
 end
 
 -- PLAYER JOIN
@@ -343,33 +671,41 @@ end)
 
 -- PLAYER LEAVE
 Players.PlayerRemoving:Connect(function(player)
-    -- Garden service returns deployed Brainrots to Inventory first.
-    task.wait(0.3)
+    -- Let GardenService return deployed Brainrots before taking the snapshot.
+    task.wait(0.35)
 
-    savePlayer(player)
+    local saved = savePlayer(player, true)
 
-    loaded[player.UserId] = nil
+    if not saved then
+        warn("[DATA] FINAL LEAVE SAVE DID NOT COMPLETE:", player.Name)
+    end
+
+    cleanupPlayer(player)
 end)
 
--- Existing players
+-- Existing players (useful when this script is restarted in Studio).
 for _, player in ipairs(Players:GetPlayers()) do
     task.spawn(loadPlayer, player)
 end
 
--- AUTO SAVE EVERY 60 SECONDS
+-- STAGGERED AUTOSAVE: only changed player data is written.
 task.spawn(function()
     while true do
-        task.wait(60)
+        task.wait(AUTOSAVE_INTERVAL)
 
-        for _, player in ipairs(Players:GetPlayers()) do
-            if loaded[player.UserId] then
-                task.spawn(savePlayer, player)
+        local playerList = Players:GetPlayers()
+
+        for _, player in ipairs(playerList) do
+            if loaded[player.UserId] and dirty[player.UserId] then
+                task.spawn(savePlayer, player, false)
             end
+
+            task.wait(AUTOSAVE_STAGGER)
         end
     end
 end)
 
--- SERVER SHUTDOWN SAVE
+-- SERVER SHUTDOWN SAVE.
 game:BindToClose(function()
     local pending = 0
 
@@ -378,17 +714,21 @@ game:BindToClose(function()
             pending += 1
 
             task.spawn(function()
-                savePlayer(player)
+                savePlayer(player, true)
                 pending -= 1
             end)
         end
     end
 
-    local start = os.clock()
+    local started = os.clock()
 
-    while pending > 0 and os.clock() - start < 25 do
+    while pending > 0 and os.clock() - started < 25 do
         task.wait(0.1)
+    end
+
+    if pending > 0 then
+        warn("[DATA] Shutdown save deadline reached with pending saves:", pending)
     end
 end)
 
-print("[LUCKY BRAINROT] PLAYER DATA SERVICE STARTED")
+print("[LUCKY BRAINROT] PLAYER DATA SERVICE V2 STARTED")
