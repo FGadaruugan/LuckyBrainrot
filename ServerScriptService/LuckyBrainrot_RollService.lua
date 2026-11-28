@@ -10,6 +10,19 @@ local DataRemote = remotes:WaitForChild("GetRollData")
 
 local rng = Random.new()
 local lastRoll = {}
+local ROLL_COOLDOWN = 5
+
+local function isPlayerDataReady(player)
+    if player:GetAttribute("DataLoaded") ~= true then
+        return false, "YOUR DATA IS STILL LOADING. PLEASE WAIT."
+    end
+
+    if player:GetAttribute("DataLoadFailed") == true then
+        return false, "DATA LOAD FAILED. REJOIN TO PROTECT YOUR SAVE."
+    end
+
+    return true
+end
 
 local Brainrots = {
     {
@@ -207,22 +220,43 @@ end
 
 -- GET DATA
 DataRemote.OnServerInvoke = function(player)
-    setupPlayer(player)
-    return getPlayerData(player)
+    local ready, reason = isPlayerDataReady(player)
+
+    if not ready then
+        return {
+            Ready = false,
+            Message = reason
+        }
+    end
+
+    local data = getPlayerData(player)
+    data.Ready = true
+    return data
 end
 
 -- ROLL
 RollRemote.OnServerInvoke = function(player)
+    local ready, reason = isPlayerDataReady(player)
+
+    if not ready then
+        return {
+            Success = false,
+            Message = reason
+        }
+    end
+
     setupPlayer(player)
 
     local now = os.clock()
 
     if lastRoll[player.UserId]
-        and now - lastRoll[player.UserId] < 0.8 then
+        and now - lastRoll[player.UserId] < ROLL_COOLDOWN then
+
+        local remaining = ROLL_COOLDOWN - (now - lastRoll[player.UserId])
 
         return {
             Success = false,
-            Message = "Please wait before rolling!"
+            Message = string.format("PLEASE WAIT %.1f SECONDS.", remaining)
         }
     end
 
@@ -275,6 +309,15 @@ end
 
 -- UPGRADE
 UpgradeRemote.OnServerInvoke = function(player)
+    local ready, reason = isPlayerDataReady(player)
+
+    if not ready then
+        return {
+            Success = false,
+            Message = reason
+        }
+    end
+
     setupPlayer(player)
 
     local level = player:GetAttribute("RollUpgradeLevel") or 0
