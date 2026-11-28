@@ -211,70 +211,102 @@ local function applyData(player, data)
         return false
     end
 
-    if type(data) == "table" then
-        money.Value = math.max(0, tonumber(data.Money) or 0)
+    -- BrainrotInventory is a snapshot, not a merge target.
+    -- Remove pre-load/stale values so a new profile cannot inherit a free item
+    -- and an existing profile can only load Brainrots present in its save.
+    for _, child in ipairs(inventory:GetChildren()) do
+        child:Destroy()
+    end
 
-        local level = math.clamp(
-            math.floor(tonumber(data.RollUpgradeLevel) or 0),
+    money.Value = 0
+    player:SetAttribute("RollUpgradeLevel", 0)
+    player:SetAttribute("RollLuckMultiplier", UpgradeLuck[1])
+
+    for _, id in ipairs(OrderedIds) do
+        player:SetAttribute("Collection_" .. id, false)
+    end
+
+    if data == nil then
+        player:SetAttribute("DataWasNew", true)
+        player:SetAttribute("DataProfileState", "NEW")
+        print("[DATA] NEW PROFILE: empty Money and Brainrot inventory:", player.Name)
+        return true
+    end
+
+    if type(data) ~= "table" then
+        return false
+    end
+
+    player:SetAttribute("DataWasNew", false)
+    player:SetAttribute("DataProfileState", "EXISTING")
+
+    money.Value = math.max(0, tonumber(data.Money) or 0)
+
+    local level = math.clamp(
+        math.floor(tonumber(data.RollUpgradeLevel) or 0),
+        0,
+        3
+    )
+
+    player:SetAttribute("RollUpgradeLevel", level)
+    player:SetAttribute("RollLuckMultiplier", UpgradeLuck[level + 1])
+
+    local savedBrainrots =
+        type(data.Brainrots) == "table" and data.Brainrots or {}
+
+    -- Rebuild the Inventory using only valid catalog IDs and saved counts.
+    -- Unknown names, malformed values, and stale IntValues are ignored.
+    local loadedTypes = 0
+    local loadedTotal = 0
+
+    for _, id in ipairs(OrderedIds) do
+        local meta = Meta[id]
+        local amount = math.clamp(
+            math.floor(tonumber(savedBrainrots[id]) or 0),
             0,
-            3
+            1000000000
         )
 
-        player:SetAttribute("RollUpgradeLevel", level)
-        player:SetAttribute("RollLuckMultiplier", UpgradeLuck[level + 1])
+        if amount > 0 then
+            local item = Instance.new("IntValue")
+            item.Name = id
+            item.Value = amount
+            item:SetAttribute("DisplayName", meta.Name)
+            item:SetAttribute("Rarity", meta.Rarity)
+            item:SetAttribute("Odds", meta.Odds)
+            item:SetAttribute("MoneyPerSecond", meta.Money)
+            item:SetAttribute("Emoji", meta.Emoji)
+            item.Parent = inventory
 
-        -- Permanent Collection unlocks, with migration from old saves.
-        local discovered = data.DiscoveredBrainrots
-
-        if type(discovered) == "table" then
-            for id, isUnlocked in pairs(discovered) do
-                if Meta[id] and isUnlocked == true then
-                    player:SetAttribute("Collection_" .. id, true)
-                end
-            end
-        elseif type(data.Brainrots) == "table" then
-            for id, count in pairs(data.Brainrots) do
-                if Meta[id] and (tonumber(count) or 0) > 0 then
-                    player:SetAttribute("Collection_" .. id, true)
-                end
-            end
-        end
-
-        -- Restore inventory safely.
-        if type(data.Brainrots) == "table" then
-            for id, count in pairs(data.Brainrots) do
-                local meta = Meta[id]
-                local amount = math.clamp(
-                    math.floor(tonumber(count) or 0),
-                    0,
-                    1000000000
-                )
-
-                if meta and amount > 0 then
-                    local item = inventory:FindFirstChild(id)
-
-                    if item and not item:IsA("IntValue") then
-                        item:Destroy()
-                        item = nil
-                    end
-
-                    if not item then
-                        item = Instance.new("IntValue")
-                        item.Name = id
-                        item.Value = 0
-                        item.Parent = inventory
-                    end
-
-                    item.Value = amount
-                    item:SetAttribute("DisplayName", meta.Name)
-                    item:SetAttribute("Rarity", meta.Rarity)
-                    item:SetAttribute("Odds", meta.Odds)
-                    item:SetAttribute("MoneyPerSecond", meta.Money)
-                    item:SetAttribute("Emoji", meta.Emoji)
-                end
-            end
+            loadedTypes += 1
+            loadedTotal += amount
+            print("[DATA] INVENTORY SNAPSHOT:", player.Name, id, "x" .. tostring(amount))
         end
     end
+
+    -- Keep permanent discoveries even when the player has sold all copies.
+    local discovered = data.DiscoveredBrainrots
+    for _, id in ipairs(OrderedIds) do
+        local unlocked = false
+
+        if type(discovered) == "table" then
+            unlocked = discovered[id] == true
+        end
+
+        -- Migration and self-healing: anything in saved inventory is discovered.
+        local savedCount = math.floor(tonumber(savedBrainrots[id]) or 0)
+        if savedCount > 0 then
+            unlocked = true
+        end
+
+        player:SetAttribute("Collection_" .. id, unlocked)
+    end
+
+    print(
+        "[DATA] PROFILE SNAPSHOT COMPLETE:",
+        player.Name,
+        tostring(loadedTotal) .. " Brainrots across " .. tostring(loadedTypes) .. " types"
+    )
 
     return true
 end
