@@ -1683,7 +1683,12 @@ local function upsertSource(parent, name, className, code)
     end
 
     object.Source = code
-    object.Disabled = false
+
+    -- ModuleScripts do not have a Disabled property.
+    if object:IsA("Script") or object:IsA("LocalScript") then
+        object.Disabled = false
+    end
+
     return object
 end
 
