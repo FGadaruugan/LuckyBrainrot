@@ -136,6 +136,7 @@ end
 
 local function loadPlayer(player)
     player:SetAttribute("DataLoaded", false)
+    player:SetAttribute("DataLoadFailed", false)
 
     -- Let the existing game services create their folders first
     local money, inventory = getObjects(player)
@@ -232,7 +233,22 @@ local function savePlayer(player)
         return false
     end
 
-    if saving[userId] then
+    -- Wait for an existing autosave/leave save instead of silently
+    -- skipping this save request.
+    local waitDeadline = os.clock() + 20
+
+    while saving[userId] do
+        if os.clock() >= waitDeadline then
+            warn("[DATA] SAVE WAIT TIMEOUT:", player.Name)
+            return false
+        end
+
+        task.wait(0.1)
+    end
+
+    -- The player may have failed loading or been cleaned up while waiting.
+    if not loaded[userId] then
+        warn("[DATA] Save cancelled; data is not loaded:", player.Name)
         return false
     end
 
