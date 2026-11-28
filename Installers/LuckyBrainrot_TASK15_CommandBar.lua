@@ -1,6 +1,7 @@
--- LUCKY BRAINROT TASK 15 HOTFIX
+-- LUCKY BRAINROT TASK 15 HOTFIX V2
 -- Run in Roblox Studio Edit mode Command Bar (not during Play).
--- Repairs clean profile loading and validates Brainrot IDs during Garden Restore.
+-- Saves exact Garden slot IDs, migrates legacy profiles fairly, and lets SELL ALL
+-- remove both inventory and placed copies of the selected Brainrot.
 
 local ServerScriptService = game:GetService("ServerScriptService")
 
@@ -11,6 +12,7 @@ local playerDataSource = [==[
 
 local Players = game:GetService("Players")
 local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
 
 local Store = DataStoreService:GetDataStore("LuckyBrainrot_PlayerData_v1")
 
@@ -156,6 +158,13 @@ local function setupTracking(player, money, inventory)
         end)
     )
 
+    table.insert(
+        connections,
+        player:GetAttributeChangedSignal("SavedGardenSlots"):Connect(function()
+            markDirty(player)
+        end)
+    )
+
     for _, id in ipairs(OrderedIds) do
         table.insert(
             connections,
@@ -236,6 +245,8 @@ local function applyData(player, data)
     if data == nil then
         player:SetAttribute("DataWasNew", true)
         player:SetAttribute("DataProfileState", "NEW")
+        player:SetAttribute("SavedGardenSlots", "[]")
+        player:SetAttribute("GardenRestoreComplete", false)
         print("[DATA] NEW PROFILE: empty Money and Brainrot inventory:", player.Name)
         return true
     end
@@ -246,6 +257,14 @@ local function applyData(player, data)
 
     player:SetAttribute("DataWasNew", false)
     player:SetAttribute("DataProfileState", "EXISTING")
+    player:SetAttribute("GardenRestoreComplete", false)
+
+    if type(data.GardenSlots) == "string" then
+        player:SetAttribute("SavedGardenSlots", data.GardenSlots)
+    else
+        -- Legacy saves have no slot map; GardenRestore will do a balanced migration.
+        player:SetAttribute("SavedGardenSlots", nil)
+    end
 
     money.Value = math.max(0, tonumber(data.Money) or 0)
 
@@ -441,6 +460,61 @@ local function collectDiscoveredBrainrots(player, ownedCounts)
     return discovered
 end
 
+local function buildGardenSlotsSnapshot(player)
+    -- Only read the live Garden after restore has completed. During initial
+    -- load the assigned Garden is still empty and must not erase saved slots.
+    if player:GetAttribute("GardenRestoreComplete") == true then
+        local root = workspace:FindFirstChild("LuckyBrainrot")
+        local gardens = root and root:FindFirstChild("Gardens")
+
+        if gardens then
+            for _, garden in ipairs(gardens:GetChildren()) do
+                if garden:GetAttribute("OwnerUserId") == player.UserId then
+                    local slots = {}
+
+                    for _, child in ipairs(garden:GetChildren()) do
+                        if child:IsA("BasePart") and child.Name:match("^Slot%d+$") then
+                            table.insert(slots, child)
+                        end
+                    end
+
+                    table.sort(slots, function(a, b)
+                        local aNumber = tonumber(a.Name:match("%d+")) or 0
+                        local bNumber = tonumber(b.Name:match("%d+")) or 0
+                        return aNumber < bNumber
+                    end)
+
+                    local layout = {}
+                    for index, slot in ipairs(slots) do
+                        local id = slot:GetAttribute("BrainrotId")
+                        if slot:GetAttribute("Occupied") == true
+                            and type(id) == "string"
+                            and Meta[id] then
+                            layout[index] = id
+                        else
+                            layout[index] = ""
+                        end
+                    end
+
+                    local ok, encoded = pcall(function()
+                        return HttpService:JSONEncode(layout)
+                    end)
+
+                    if ok then
+                        if player:GetAttribute("SavedGardenSlots") ~= encoded then
+                            player:SetAttribute("SavedGardenSlots", encoded)
+                        end
+                        return encoded
+                    end
+                end
+            end
+        end
+    end
+
+    local stored = player:GetAttribute("SavedGardenSlots")
+    return type(stored) == "string" and stored or ""
+end
+
 local function buildPayload(player, money)
     local level = math.clamp(
         math.floor(tonumber(player:GetAttribute("RollUpgradeLevel")) or 0),
@@ -458,6 +532,7 @@ local function buildPayload(player, money)
         RollUpgradeLevel = level,
         Brainrots = ownedCounts,
         DiscoveredBrainrots = discoveredBrainrots,
+        GardenSlots = buildGardenSlotsSnapshot(player),
         UpdatedAt = os.time()
     }
 end
@@ -465,7 +540,8 @@ end
 local function makeSignature(payload)
     local parts = {
         string.format("Money=%.2f", tonumber(payload.Money) or 0),
-        "Level=" .. tostring(payload.RollUpgradeLevel or 0)
+        "Level=" .. tostring(payload.RollUpgradeLevel or 0),
+        "GardenSlots=" .. tostring(payload.GardenSlots or "")
     }
 
     for _, id in ipairs(OrderedIds) do
@@ -977,12 +1053,307 @@ end)
 print("[LUCKY BRAINROT] PLAYER DATA SERVICE V2 STARTED")
 ]==]
 
+local gardenServiceSource = [==[
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+
+local gardens = workspace:WaitForChild("LuckyBrainrot")
+    :WaitForChild("Gardens")
+
+local assignments = {}
+
+-- Ensure every garden can be assigned even if its owner attribute
+-- was not manually initialized in Studio.
+for _, garden in ipairs(gardens:GetChildren()) do
+    if garden:GetAttribute("OwnerUserId") == nil then
+        garden:SetAttribute("OwnerUserId", 0)
+    end
+
+    if garden:GetAttribute("OwnerName") == nil then
+        garden:SetAttribute("OwnerName", "")
+    end
+end
+
+local Meta = {
+    NoobiniPizzanini = {
+        Name = "Noobini Pizzanini",
+        Rarity = "Common",
+        Odds = 2,
+        Money = 1,
+        Emoji = "🍕"
+    },
+    LiriliLarila = {
+        Name = "Lirili Larila",
+        Rarity = "Uncommon",
+        Odds = 4,
+        Money = 3,
+        Emoji = "🐘"
+    },
+    BrrBrrPatapim = {
+        Name = "Brr Brr Patapim",
+        Rarity = "Rare",
+        Odds = 8,
+        Money = 8,
+        Emoji = "🌳"
+    },
+    TralaleroTralala = {
+        Name = "Tralalero Tralala",
+        Rarity = "Epic",
+        Odds = 16,
+        Money = 20,
+        Emoji = "🦈"
+    },
+    BombardiroCrocodilo = {
+        Name = "Bombardiro Crocodilo",
+        Rarity = "Legendary",
+        Odds = 32,
+        Money = 60,
+        Emoji = "🐊"
+    },
+    CappuccinoAssassino = {
+        Name = "Cappuccino Assassino",
+        Rarity = "Mythic",
+        Odds = 64,
+        Money = 200,
+        Emoji = "☕"
+    },
+    TungTungTungSahur = {
+        Name = "Tung Tung Tung Sahur",
+        Rarity = "Secret",
+        Odds = 128,
+        Money = 750,
+        Emoji = "🥁"
+    },
+    TrippiTroppi = {
+        Name = "Trippi Troppi",
+        Rarity = "Celestial",
+        Odds = 256,
+        Money = 2500,
+        Emoji = "🦐"
+    }
+}
+
+local function updateSign(garden, text)
+    local sign = garden:FindFirstChild("OwnerSign")
+    if not sign then return end
+
+    local gui = sign:FindFirstChildOfClass("SurfaceGui")
+    local label = gui and gui:FindFirstChild("TextLabel")
+
+    if label then
+        label.Text = "GARDEN " ..
+            garden.Name:gsub("Garden", "") ..
+            "\n" .. text
+    end
+end
+
+local function getInventory(player)
+    local inventory = player:FindFirstChild("BrainrotInventory")
+
+    if not inventory then
+        inventory = Instance.new("Folder")
+        inventory.Name = "BrainrotInventory"
+        inventory.Parent = player
+    end
+
+    return inventory
+end
+
+local function saveGardenLayout(player, garden)
+    local slots = {}
+
+    for _, child in ipairs(garden:GetChildren()) do
+        if child:IsA("BasePart") and child.Name:match("^Slot%d+$") then
+            table.insert(slots, child)
+        end
+    end
+
+    table.sort(slots, function(a, b)
+        local aNumber = tonumber(a.Name:match("%d+")) or 0
+        local bNumber = tonumber(b.Name:match("%d+")) or 0
+        return aNumber < bNumber
+    end)
+
+    local layout = {}
+    for index, slot in ipairs(slots) do
+        local id = slot:GetAttribute("BrainrotId")
+        if slot:GetAttribute("Occupied") == true
+            and type(id) == "string"
+            and Meta[id] then
+            layout[index] = id
+        else
+            layout[index] = ""
+        end
+    end
+
+    local ok, encoded = pcall(function()
+        return HttpService:JSONEncode(layout)
+    end)
+
+    if ok then
+        player:SetAttribute("SavedGardenSlots", encoded)
+        print("[GARDEN] Saved placed layout:", player.Name, #slots, "slots")
+    else
+        warn("[GARDEN] Could not encode placed layout:", player.Name, encoded)
+    end
+end
+
+local function returnPlacedBrainrots(player, garden)
+    local inventory = getInventory(player)
+
+    for _, slot in ipairs(garden:GetChildren()) do
+        if slot.Name:match("^Slot%d+$")
+            and slot:GetAttribute("Occupied") == true then
+
+            local id = slot:GetAttribute("BrainrotId")
+            local meta = Meta[id]
+
+            if meta then
+                local item = inventory:FindFirstChild(id)
+
+                if item and not item:IsA("IntValue") then
+                    item:Destroy()
+                    item = nil
+                end
+
+                if not item then
+                    item = Instance.new("IntValue")
+                    item.Name = id
+                    item.Value = 0
+                    item.Parent = inventory
+                end
+
+                if item:IsA("IntValue") then
+                    item.Value += 1
+                    item:SetAttribute("DisplayName", meta.Name)
+                    item:SetAttribute("Rarity", meta.Rarity)
+                    item:SetAttribute("Odds", meta.Odds)
+                    item:SetAttribute("MoneyPerSecond", meta.Money)
+                    item:SetAttribute("Emoji", meta.Emoji)
+                end
+            end
+
+            local model = slot:FindFirstChild("PlacedBrainrot")
+            if model then
+                model:Destroy()
+            end
+
+            slot:SetAttribute("Occupied", false)
+            slot:SetAttribute("BrainrotId", "")
+            slot:SetAttribute("BrainrotName", "")
+            slot:SetAttribute("MoneyPerSecond", 0)
+            slot:SetAttribute("Rarity", "")
+
+            local prompt = slot:FindFirstChild("PlacePrompt")
+
+            if prompt then
+                prompt.ActionText = "Place Brainrot"
+                prompt.ObjectText = "Empty Slot"
+            end
+        end
+    end
+end
+
+local function assignGarden(player)
+    if assignments[player.UserId] then return true end
+
+    for _, garden in ipairs(gardens:GetChildren()) do
+        if garden:GetAttribute("OwnerUserId") == 0 then
+
+            garden:SetAttribute("OwnerUserId", player.UserId)
+            garden:SetAttribute("OwnerName", player.DisplayName)
+
+            assignments[player.UserId] = garden.Name
+            player:SetAttribute("GardenName", garden.Name)
+
+            updateSign(garden, player.DisplayName)
+
+            local spawn = garden:FindFirstChild("Spawn")
+
+            if spawn and spawn:IsA("SpawnLocation") then
+                player.RespawnLocation = spawn
+            end
+
+            print("[GARDEN] " .. player.Name ..
+                " owns " .. garden.Name)
+
+            return true
+        end
+    end
+
+    return false
+end
+
+local function teleport(player, character)
+    local name = assignments[player.UserId]
+    local garden = name and gardens:FindFirstChild(name)
+    local spawn = garden and garden:FindFirstChild("Spawn")
+
+    if not spawn then return end
+
+    local hrp = character:WaitForChild("HumanoidRootPart", 10)
+
+    if hrp then
+        character:PivotTo(spawn.CFrame + Vector3.new(0, 4, 0))
+    end
+end
+
+local function releaseGarden(player)
+    local name = assignments[player.UserId]
+    if not name then return end
+
+    local garden = gardens:FindFirstChild(name)
+
+    if garden and garden:GetAttribute("OwnerUserId") == player.UserId then
+        -- Persist each slot's Brainrot ID before returning models to Inventory.
+        saveGardenLayout(player, garden)
+
+        -- Return deployed Brainrots before clearing the shared Garden.
+        returnPlacedBrainrots(player, garden)
+
+        garden:SetAttribute("OwnerUserId", 0)
+        garden:SetAttribute("OwnerName", "")
+
+        updateSign(garden, "AVAILABLE")
+
+        print("[GARDEN] Released " .. name)
+    end
+
+    assignments[player.UserId] = nil
+    player:SetAttribute("GardenName", nil)
+end
+
+local function setupPlayer(player)
+    if not assignGarden(player) then
+        player:Kick("All 4 Gardens are occupied.")
+        return
+    end
+
+    player.CharacterAdded:Connect(function(character)
+        teleport(player, character)
+    end)
+
+    if player.Character then
+        task.spawn(teleport, player, player.Character)
+    end
+end
+
+Players.PlayerAdded:Connect(setupPlayer)
+Players.PlayerRemoving:Connect(releaseGarden)
+
+for _, player in ipairs(Players:GetPlayers()) do
+    task.spawn(setupPlayer, player)
+end
+
+print("[LUCKY BRAINROT] GARDEN OWNER SERVICE UPDATED")]==]
+
 local restoreSource = [==[
 -- LUCKY BRAINROT TASK 15: GARDEN RESTORE
 -- Restores saved Brainrots from inventory into the player's newly assigned Garden.
 -- Existing save format is preserved: inventory + deployed slots are saved as one total.
 
 local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local root = workspace:WaitForChild("LuckyBrainrot")
@@ -1122,7 +1493,9 @@ local function restorePlayer(player)
     end
 
     if player:GetAttribute("DataWasNew") == true then
-        print("[GARDEN RESTORE] Skipped: new profile has no saved Garden Brainrots:", player.Name)
+        player:SetAttribute("SavedGardenSlots", "[]")
+        player:SetAttribute("GardenRestoreComplete", true)
+        print("[GARDEN RESTORE V2] NEW PROFILE: empty Garden:", player.Name)
         finish()
         return
     end
@@ -1161,67 +1534,121 @@ local function restorePlayer(player)
         end
     end
 
-    local restored = 0
-    local slotIndex = 1
+    local savedLayout
+    local rawLayout = player:GetAttribute("SavedGardenSlots")
 
-    for _, id in ipairs(OrderedIds) do
-        if slotIndex > #emptySlots then
-            break
+    if type(rawLayout) == "string" and rawLayout ~= "" then
+        local decodeOk, decoded = pcall(function()
+            return HttpService:JSONDecode(rawLayout)
+        end)
+
+        if decodeOk and type(decoded) == "table" then
+            savedLayout = decoded
+        end
+    end
+
+    local isLegacyLayout = savedLayout == nil
+    local fallbackCursor = 1
+
+    local function nextLegacyBrainrotId()
+        for offset = 0, #OrderedIds - 1 do
+            local index = ((fallbackCursor + offset - 1) % #OrderedIds) + 1
+            local id = OrderedIds[index]
+            local item = inventory:FindFirstChild(id)
+
+            if item and item:IsA("IntValue") and item.Value > 0 then
+                fallbackCursor = (index % #OrderedIds) + 1
+                return id
+            end
         end
 
-        local data = Brainrots[id]
-        local item = inventory:FindFirstChild(id)
+        return nil
+    end
 
-        if data and item and item:IsA("IntValue") and item.Value > 0 then
-            print("[GARDEN RESTORE] SOURCE:", id, "x" .. tostring(item.Value))
-            while item.Value > 0 and slotIndex <= #emptySlots do
-                if player.Parent ~= Players or getGarden(player) ~= garden then
-                    warn("[GARDEN RESTORE] Ownership changed during restore:", player.Name)
-                    finish()
-                    return
-                end
+    local restored = 0
+    local restoredLayout = {}
 
-                local slot = emptySlots[slotIndex]
-                slotIndex += 1
+    for slotIndex, slot in ipairs(slots) do
+        restoredLayout[slotIndex] = ""
 
-                -- Populate metadata first; Occupied is set only after model creation.
-                slot:SetAttribute("BrainrotId", id)
-                slot:SetAttribute("BrainrotName", data.Name)
-                slot:SetAttribute("MoneyPerSecond", data.Money)
-                slot:SetAttribute("Rarity", data.Rarity)
+        if player.Parent ~= Players or getGarden(player) ~= garden then
+            warn("[GARDEN RESTORE V2] Ownership changed during restore:", player.Name)
+            finish()
+            return
+        end
 
-                local ok, model = pcall(function()
-                    return ModelFactory.Create(slot, {
-                        Id = id,
-                        Name = data.Name,
-                        Money = data.Money,
-                        Rarity = data.Rarity,
-                        Odds = data.Odds,
-                        Emoji = data.Emoji,
-                        Color = data.Color
-                    })
-                end)
+        local id
+        if isLegacyLayout then
+            -- Old saves kept only total counts. Spread types evenly once,
+            -- instead of filling all slots with the first catalog item.
+            id = nextLegacyBrainrotId()
+        else
+            id = savedLayout[slotIndex]
+        end
 
-                if not ok or not model or model:GetAttribute("BrainrotId") ~= id then
-                    if model and model.Parent then
-                        model:Destroy()
-                    end
-                    slot:SetAttribute("BrainrotId", "")
-                    slot:SetAttribute("BrainrotName", "")
-                    slot:SetAttribute("MoneyPerSecond", 0)
-                    slot:SetAttribute("Rarity", "")
-                    warn("[GARDEN RESTORE] Model creation failed:", id, model)
-                    break
-                end
+        local data = type(id) == "string" and Brainrots[id] or nil
+        local item = data and inventory:FindFirstChild(id)
 
+        if data and item and item:IsA("IntValue") and item.Value > 0
+            and slot:GetAttribute("Occupied") ~= true then
+
+            slot:SetAttribute("BrainrotId", id)
+            slot:SetAttribute("BrainrotName", data.Name)
+            slot:SetAttribute("MoneyPerSecond", data.Money)
+            slot:SetAttribute("Rarity", data.Rarity)
+
+            local ok, model = pcall(function()
+                return ModelFactory.Create(slot, {
+                    Id = id,
+                    Name = data.Name,
+                    Money = data.Money,
+                    Rarity = data.Rarity,
+                    Odds = data.Odds,
+                    Emoji = data.Emoji,
+                    Color = data.Color
+                })
+            end)
+
+            if ok and model and model:GetAttribute("BrainrotId") == id then
                 slot:SetAttribute("Occupied", true)
                 item.Value -= 1
                 updatePrompt(slot, data)
                 restored += 1
-                print("[GARDEN RESTORE] VERIFIED:", id, "->", slot.Name)
+                restoredLayout[slotIndex] = id
+                print("[GARDEN RESTORE V2] VERIFIED:", id, "->", slot.Name)
+            else
+                if model and model.Parent then
+                    model:Destroy()
+                end
+                slot:SetAttribute("Occupied", false)
+                slot:SetAttribute("BrainrotId", "")
+                slot:SetAttribute("BrainrotName", "")
+                slot:SetAttribute("MoneyPerSecond", 0)
+                slot:SetAttribute("Rarity", "")
+                warn("[GARDEN RESTORE V2] Model creation failed:", id, model)
             end
         end
     end
+
+    local encodeOk, encodedLayout = pcall(function()
+        return HttpService:JSONEncode(restoredLayout)
+    end)
+
+    if encodeOk then
+        player:SetAttribute("SavedGardenSlots", encodedLayout)
+    end
+    player:SetAttribute("GardenRestoreComplete", true)
+
+    print(
+        "[GARDEN RESTORE V2] Layout:",
+        isLegacyLayout and "LEGACY BALANCED MIGRATION" or "SAVED SLOT MAP"
+    )
+    print(string.format(
+        "[GARDEN RESTORE V2] %s restored %d/%d Brainrots",
+        player.Name,
+        restored,
+        #slots
+    ))
 
     print(string.format(
         "[GARDEN RESTORE] %s restored %d/%d Brainrots",
@@ -1231,7 +1658,7 @@ local function restorePlayer(player)
     ))
 
     if restored > 0 then
-        print("[GARDEN RESTORE] Garden:", garden.Name)
+        print("[GARDEN RESTORE V2] Garden:", garden.Name)
     end
 
     finish()
@@ -1252,6 +1679,276 @@ for _, player in ipairs(Players:GetPlayers()) do
 end
 
 print("[LUCKY BRAINROT] GARDEN RESTORE TASK 15 READY")
+]==]
+
+local sellServiceSource = [==[
+-- LUCKY BRAINROT TASK 12: SELL SERVICE V2
+-- SELL 1 sells one unplaced Inventory copy.
+-- SELL ALL sells all Inventory copies AND all copies of that ID placed in the player's Garden.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local HttpService = game:GetService("HttpService")
+
+local remotes = ReplicatedStorage:WaitForChild("LuckyBrainrotRemotes")
+
+local SellRemote = remotes:FindFirstChild("SellBrainrot")
+if not SellRemote then
+    SellRemote = Instance.new("RemoteFunction")
+    SellRemote.Name = "SellBrainrot"
+    SellRemote.Parent = remotes
+end
+
+assert(
+    SellRemote:IsA("RemoteFunction"),
+    "LuckyBrainrotRemotes.SellBrainrot must be a RemoteFunction"
+)
+
+local SellValues = {
+    NoobiniPizzanini = 5,
+    LiriliLarila = 15,
+    BrrBrrPatapim = 40,
+    TralaleroTralala = 100,
+    BombardiroCrocodilo = 300,
+    CappuccinoAssassino = 1000,
+    TungTungTungSahur = 3750,
+    TrippiTroppi = 12500
+}
+
+local lastSell = {}
+local SELL_COOLDOWN = 0.2
+
+local function getMoney(player)
+    local stats = player:FindFirstChild("leaderstats")
+    local money = stats and stats:FindFirstChild("Money")
+
+    if money and (money:IsA("IntValue") or money:IsA("NumberValue")) then
+        return money
+    end
+
+    return nil
+end
+
+local function getInventory(player)
+    local inventory = player:FindFirstChild("BrainrotInventory")
+    if inventory and inventory:IsA("Folder") then
+        return inventory
+    end
+    return nil
+end
+
+local function getOwnedGarden(player)
+    local root = workspace:FindFirstChild("LuckyBrainrot")
+    local gardens = root and root:FindFirstChild("Gardens")
+    local gardenName = player:GetAttribute("GardenName")
+    local garden = gardens and type(gardenName) == "string"
+        and gardens:FindFirstChild(gardenName) or nil
+
+    if garden and garden:GetAttribute("OwnerUserId") == player.UserId then
+        return garden
+    end
+
+    return nil
+end
+
+local function getSortedSlots(garden)
+    local slots = {}
+
+    for _, child in ipairs(garden:GetChildren()) do
+        if child:IsA("BasePart") and child.Name:match("^Slot%d+$") then
+            table.insert(slots, child)
+        end
+    end
+
+    table.sort(slots, function(a, b)
+        local aNumber = tonumber(a.Name:match("%d+")) or 0
+        local bNumber = tonumber(b.Name:match("%d+")) or 0
+        return aNumber < bNumber
+    end)
+
+    return slots
+end
+
+local function saveCurrentGardenLayout(player, garden)
+    local layout = {}
+
+    for index, slot in ipairs(getSortedSlots(garden)) do
+        local id = slot:GetAttribute("BrainrotId")
+        if slot:GetAttribute("Occupied") == true
+            and type(id) == "string"
+            and SellValues[id] then
+            layout[index] = id
+        else
+            layout[index] = ""
+        end
+    end
+
+    local ok, encoded = pcall(function()
+        return HttpService:JSONEncode(layout)
+    end)
+
+    if ok then
+        player:SetAttribute("SavedGardenSlots", encoded)
+    else
+        warn("[LUCKY SELL] Could not update saved Garden layout:", player.Name, encoded)
+    end
+end
+
+local function clearPlacedSlot(slot)
+    local model = slot:FindFirstChild("PlacedBrainrot")
+    if model then
+        model:Destroy()
+    end
+
+    slot:SetAttribute("Occupied", false)
+    slot:SetAttribute("BrainrotId", "")
+    slot:SetAttribute("BrainrotName", "")
+    slot:SetAttribute("MoneyPerSecond", 0)
+    slot:SetAttribute("Rarity", "")
+
+    local prompt = slot:FindFirstChild("PlacePrompt")
+    if prompt then
+        prompt.ActionText = "Place Brainrot"
+        prompt.ObjectText = "Empty Slot"
+    end
+end
+
+SellRemote.OnServerInvoke = function(player, brainrotId, sellMode)
+    if player:GetAttribute("DataLoaded") ~= true then
+        return {
+            Success = false,
+            Message = "YOUR DATA IS STILL LOADING."
+        }
+    end
+
+    if player:GetAttribute("DataLoadFailed") == true then
+        return {
+            Success = false,
+            Message = "DATA LOAD FAILED. SELLING IS DISABLED."
+        }
+    end
+
+    if type(brainrotId) ~= "string" or not SellValues[brainrotId] then
+        return {
+            Success = false,
+            Message = "INVALID BRAINROT."
+        }
+    end
+
+    if sellMode ~= "One" and sellMode ~= "All" then
+        return {
+            Success = false,
+            Message = "INVALID SELL REQUEST."
+        }
+    end
+
+    local now = os.clock()
+    local previous = lastSell[player.UserId]
+
+    if previous and now - previous < SELL_COOLDOWN then
+        return {
+            Success = false,
+            Message = "PLEASE WAIT A MOMENT."
+        }
+    end
+
+    local inventory = getInventory(player)
+    local money = getMoney(player)
+
+    if not inventory or not money then
+        return {
+            Success = false,
+            Message = "PLAYER DATA IS NOT READY."
+        }
+    end
+
+    local item = inventory:FindFirstChild(brainrotId)
+    local inventoryCount = item and item:IsA("IntValue")
+        and math.max(0, item.Value) or 0
+
+    local placedSlots = {}
+    local garden
+
+    if sellMode == "All" then
+        garden = getOwnedGarden(player)
+
+        if garden then
+            for _, slot in ipairs(getSortedSlots(garden)) do
+                if slot:GetAttribute("Occupied") == true
+                    and slot:GetAttribute("BrainrotId") == brainrotId then
+                    table.insert(placedSlots, slot)
+                end
+            end
+        end
+    end
+
+    local placedCount = #placedSlots
+    local amount
+
+    if sellMode == "One" then
+        if inventoryCount <= 0 then
+            return {
+                Success = false,
+                Message = "NO UNPLACED COPY. COLLECT IT FROM YOUR GARDEN FIRST."
+            }
+        end
+        amount = 1
+    else
+        amount = inventoryCount + placedCount
+        if amount <= 0 then
+            return {
+                Success = false,
+                Message = "YOU DO NOT OWN THIS BRAINROT."
+            }
+        end
+    end
+
+    local unitPrice = SellValues[brainrotId]
+    local total = unitPrice * amount
+
+    -- All checks finish before changing money, inventory or Garden slots.
+    lastSell[player.UserId] = now
+
+    if item and item:IsA("IntValue") then
+        item.Value = inventoryCount - (sellMode == "One" and 1 or inventoryCount)
+    end
+
+    for _, slot in ipairs(placedSlots) do
+        clearPlacedSlot(slot)
+    end
+
+    if sellMode == "All" and garden then
+        saveCurrentGardenLayout(player, garden)
+    end
+
+    money.Value += total
+
+    print(
+        "[LUCKY SELL V2]",
+        player.Name,
+        brainrotId,
+        "x" .. tostring(amount),
+        "(Inventory " .. tostring(inventoryCount) ..
+            ", Garden " .. tostring(placedCount) .. ")",
+        "+$" .. tostring(total)
+    )
+
+    return {
+        Success = true,
+        Amount = amount,
+        UnitPrice = unitPrice,
+        Total = total,
+        Remaining = item and item:IsA("IntValue") and item.Value or 0,
+        PlacedRemoved = placedCount,
+        Balance = money.Value
+    }
+end
+
+Players.PlayerRemoving:Connect(function(player)
+    lastSell[player.UserId] = nil
+end)
+
+print("[LUCKY BRAINROT] SELL SERVICE TASK 12 V2 READY")
 ]==]
 
 local modelFactorySource = [==[
@@ -1692,21 +2389,25 @@ local function upsertSource(parent, name, className, code)
     return object
 end
 
-assert(
-    ServerScriptService:FindFirstChild("LuckyBrainrot_GardenService"),
-    "Missing existing LuckyBrainrot_GardenService"
-)
-assert(
-    ServerScriptService:FindFirstChild("LuckyBrainrot_RollService"),
-    "Missing existing LuckyBrainrot_RollService"
-)
+assert(ServerScriptService:FindFirstChild("LuckyBrainrot_GardenService"),
+    "Missing LuckyBrainrot_GardenService")
+assert(ServerScriptService:FindFirstChild("LuckyBrainrot_PlayerDataService"),
+    "Missing LuckyBrainrot_PlayerDataService")
+assert(ServerScriptService:FindFirstChild("LuckyBrainrot_GardenPlacementService"),
+    "Missing LuckyBrainrot_GardenPlacementService")
+assert(ServerScriptService:FindFirstChild("LuckyBrainrot_ModelFactory"),
+    "Missing LuckyBrainrot_ModelFactory")
 
 upsertSource(ServerScriptService, "LuckyBrainrot_PlayerDataService", "Script", playerDataSource)
-upsertSource(ServerScriptService, "LuckyBrainrot_ModelFactory", "ModuleScript", modelFactorySource)
+upsertSource(ServerScriptService, "LuckyBrainrot_GardenService", "Script", gardenServiceSource)
 upsertSource(ServerScriptService, "LuckyBrainrot_GardenRestoreService", "Script", restoreSource)
+upsertSource(ServerScriptService, "LuckyBrainrot_SellService", "Script", sellServiceSource)
+upsertSource(ServerScriptService, "LuckyBrainrot_ModelFactory", "ModuleScript", modelFactorySource)
 
-print("[LUCKY BRAINROT] TASK 15 HOTFIX INSTALLED")
-print("Updated: PlayerDataService - clean snapshot load, no stale/free Brainrots")
-print("Updated: ModelFactory - strict BrainrotId + model identity attributes")
-print("Updated: GardenRestoreService - skips new profiles and verifies every restored ID")
-print("Preserved: LuckyBrainrot_PlayerData_v1 DataStore and all saved player data")
+print("[LUCKY BRAINROT] TASK 15 HOTFIX V2 INSTALLED")
+print("Updated: PlayerDataService - exact GardenSlots saved with player data")
+print("Updated: GardenService - captures placed IDs before releasing Garden")
+print("Updated: GardenRestoreService - restores exact slots; legacy migration is balanced")
+print("Updated: SellService - SELL ALL includes placed Brainrots")
+print("Updated: ModelFactory - preserves Brainrot model ID")
+print("Preserved: LuckyBrainrot_PlayerData_v1 DataStore and existing saved inventory")
