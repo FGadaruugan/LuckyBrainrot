@@ -5,6 +5,18 @@ local gardens = workspace:WaitForChild("LuckyBrainrot")
 
 local assignments = {}
 
+-- Ensure every garden can be assigned even if its owner attribute
+-- was not manually initialized in Studio.
+for _, garden in ipairs(gardens:GetChildren()) do
+    if garden:GetAttribute("OwnerUserId") == nil then
+        garden:SetAttribute("OwnerUserId", 0)
+    end
+
+    if garden:GetAttribute("OwnerName") == nil then
+        garden:SetAttribute("OwnerName", "")
+    end
+end
+
 local Meta = {
     NoobiniPizzanini = {
         Name = "Noobini Pizzanini",
@@ -102,6 +114,11 @@ local function returnPlacedBrainrots(player, garden)
 
             if meta then
                 local item = inventory:FindFirstChild(id)
+
+                if item and not item:IsA("IntValue") then
+                    item:Destroy()
+                    item = nil
+                end
 
                 if not item then
                     item = Instance.new("IntValue")
