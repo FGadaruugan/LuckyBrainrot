@@ -711,7 +711,38 @@ local function finalSavePlayer(player, source, sharedDeadline)
         end
     end
 
-    state.success = state.successCount == FINAL_SAVE_COUNT
+    -- If data changed during the second write, save the newest snapshot
+    -- before releasing the player's in-memory data.
+    local catchUpAttempts = 0
+    while loaded[userId]
+        and dirty[userId] == true
+        and catchUpAttempts < 2
+        and os.clock() < deadline do
+
+        catchUpAttempts += 1
+
+        print(
+            "[DATA] FINAL SAVE CATCH-UP",
+            catchUpAttempts,
+            player.Name
+        )
+
+        local catchUpOk = savePlayer(player, true, deadline)
+
+        if catchUpOk and dirty[userId] ~= true then
+            print("[DATA] FINAL SAVE CATCH-UP SUCCESS:", player.Name)
+            break
+        end
+
+        if not catchUpOk then
+            warn("[DATA] FINAL SAVE CATCH-UP FAILED:", player.Name)
+            break
+        end
+    end
+
+    state.success =
+        state.successCount == FINAL_SAVE_COUNT
+        and dirty[userId] ~= true
     state.done = true
 
     if state.success then
