@@ -1,8 +1,10 @@
--- LUCKY BRAINROT TASK 12: SELL SERVICE
--- All prices and inventory checks are server-authoritative.
+-- LUCKY BRAINROT TASK 12: SELL SERVICE V2
+-- SELL 1 sells one unplaced Inventory copy.
+-- SELL ALL sells all Inventory copies AND all copies of that ID placed in the player's Garden.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local HttpService = game:GetService("HttpService")
 
 local remotes = ReplicatedStorage:WaitForChild("LuckyBrainrotRemotes")
 
@@ -49,6 +51,82 @@ local function getInventory(player)
         return inventory
     end
     return nil
+end
+
+local function getOwnedGarden(player)
+    local root = workspace:FindFirstChild("LuckyBrainrot")
+    local gardens = root and root:FindFirstChild("Gardens")
+    local gardenName = player:GetAttribute("GardenName")
+    local garden = gardens and type(gardenName) == "string"
+        and gardens:FindFirstChild(gardenName) or nil
+
+    if garden and garden:GetAttribute("OwnerUserId") == player.UserId then
+        return garden
+    end
+
+    return nil
+end
+
+local function getSortedSlots(garden)
+    local slots = {}
+
+    for _, child in ipairs(garden:GetChildren()) do
+        if child:IsA("BasePart") and child.Name:match("^Slot%d+$") then
+            table.insert(slots, child)
+        end
+    end
+
+    table.sort(slots, function(a, b)
+        local aNumber = tonumber(a.Name:match("%d+")) or 0
+        local bNumber = tonumber(b.Name:match("%d+")) or 0
+        return aNumber < bNumber
+    end)
+
+    return slots
+end
+
+local function saveCurrentGardenLayout(player, garden)
+    local layout = {}
+
+    for index, slot in ipairs(getSortedSlots(garden)) do
+        local id = slot:GetAttribute("BrainrotId")
+        if slot:GetAttribute("Occupied") == true
+            and type(id) == "string"
+            and SellValues[id] then
+            layout[index] = id
+        else
+            layout[index] = ""
+        end
+    end
+
+    local ok, encoded = pcall(function()
+        return HttpService:JSONEncode(layout)
+    end)
+
+    if ok then
+        player:SetAttribute("SavedGardenSlots", encoded)
+    else
+        warn("[LUCKY SELL] Could not update saved Garden layout:", player.Name, encoded)
+    end
+end
+
+local function clearPlacedSlot(slot)
+    local model = slot:FindFirstChild("PlacedBrainrot")
+    if model then
+        model:Destroy()
+    end
+
+    slot:SetAttribute("Occupied", false)
+    slot:SetAttribute("BrainrotId", "")
+    slot:SetAttribute("BrainrotName", "")
+    slot:SetAttribute("MoneyPerSecond", 0)
+    slot:SetAttribute("Rarity", "")
+
+    local prompt = slot:FindFirstChild("PlacePrompt")
+    if prompt then
+        prompt.ActionText = "Place Brainrot"
+        prompt.ObjectText = "Empty Slot"
+    end
 end
 
 SellRemote.OnServerInvoke = function(player, brainrotId, sellMode)
@@ -101,31 +179,74 @@ SellRemote.OnServerInvoke = function(player, brainrotId, sellMode)
     end
 
     local item = inventory:FindFirstChild(brainrotId)
+    local inventoryCount = item and item:IsA("IntValue")
+        and math.max(0, item.Value) or 0
 
-    if not item or not item:IsA("IntValue") or item.Value <= 0 then
-        return {
-            Success = false,
-            Message = "YOU DO NOT HAVE THIS BRAINROT."
-        }
+    local placedSlots = {}
+    local garden
+
+    if sellMode == "All" then
+        garden = getOwnedGarden(player)
+
+        if garden then
+            for _, slot in ipairs(getSortedSlots(garden)) do
+                if slot:GetAttribute("Occupied") == true
+                    and slot:GetAttribute("BrainrotId") == brainrotId then
+                    table.insert(placedSlots, slot)
+                end
+            end
+        end
     end
 
-    local amount = sellMode == "All" and item.Value or 1
-    amount = math.clamp(math.floor(amount), 1, item.Value)
+    local placedCount = #placedSlots
+    local amount
+
+    if sellMode == "One" then
+        if inventoryCount <= 0 then
+            return {
+                Success = false,
+                Message = "NO UNPLACED COPY. COLLECT IT FROM YOUR GARDEN FIRST."
+            }
+        end
+        amount = 1
+    else
+        amount = inventoryCount + placedCount
+        if amount <= 0 then
+            return {
+                Success = false,
+                Message = "YOU DO NOT OWN THIS BRAINROT."
+            }
+        end
+    end
 
     local unitPrice = SellValues[brainrotId]
     local total = unitPrice * amount
 
-    -- No yielding occurs between checking the count and applying the sale.
+    -- All checks finish before changing money, inventory or Garden slots.
     lastSell[player.UserId] = now
-    item.Value -= amount
+
+    if item and item:IsA("IntValue") then
+        item.Value = inventoryCount - (sellMode == "One" and 1 or inventoryCount)
+    end
+
+    for _, slot in ipairs(placedSlots) do
+        clearPlacedSlot(slot)
+    end
+
+    if sellMode == "All" and garden then
+        saveCurrentGardenLayout(player, garden)
+    end
+
     money.Value += total
 
     print(
-        "[LUCKY SELL]",
+        "[LUCKY SELL V2]",
         player.Name,
         brainrotId,
-        "x" .. amount,
-        "+$" .. total
+        "x" .. tostring(amount),
+        "(Inventory " .. tostring(inventoryCount) ..
+            ", Garden " .. tostring(placedCount) .. ")",
+        "+$" .. tostring(total)
     )
 
     return {
@@ -133,7 +254,8 @@ SellRemote.OnServerInvoke = function(player, brainrotId, sellMode)
         Amount = amount,
         UnitPrice = unitPrice,
         Total = total,
-        Remaining = item.Value,
+        Remaining = item and item:IsA("IntValue") and item.Value or 0,
+        PlacedRemoved = placedCount,
         Balance = money.Value
     }
 end
@@ -142,4 +264,4 @@ Players.PlayerRemoving:Connect(function(player)
     lastSell[player.UserId] = nil
 end)
 
-print("[LUCKY BRAINROT] SELL SERVICE TASK 12 READY")
+print("[LUCKY BRAINROT] SELL SERVICE TASK 12 V2 READY")
