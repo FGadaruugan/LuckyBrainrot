@@ -21,7 +21,7 @@ local finalSaveStates = {}
 local finalGardenSnapshots = {}
 
 local MAX_RETRIES = 4
-local AUTOSAVE_INTERVAL = 45
+local AUTOSAVE_INTERVAL = 30
 local AUTOSAVE_STAGGER = 1
 local SAVE_WAIT_TIMEOUT = 30
 local rng = Random.new()
@@ -844,9 +844,9 @@ local function finalSavePlayer(player, source, sharedDeadline)
         "twice"
     )
 
-    -- GardenService returns deployed Brainrots during PlayerRemoving.
-    -- This small handoff also allows BindToClose and PlayerRemoving to settle.
-    task.wait(0.35)
+    -- No artificial delay: the Garden snapshot is already frozen above.
+    -- PlayerRemoving/BindToClose start the two writes immediately.
+    print("[DATA] FINAL SAVE EXECUTING WITHOUT EXTRA WAIT:", player.Name)
 
     if not loaded[userId] then
         warn("[DATA] FINAL SAVE SKIPPED; DATA NOT LOADED:", player.Name)
