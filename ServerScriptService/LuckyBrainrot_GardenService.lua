@@ -1,4 +1,5 @@
 local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
 
 local gardens = workspace:WaitForChild("LuckyBrainrot")
     :WaitForChild("Gardens")
@@ -100,6 +101,45 @@ local function getInventory(player)
     end
 
     return inventory
+end
+
+local function saveGardenLayout(player, garden)
+    local slots = {}
+
+    for _, child in ipairs(garden:GetChildren()) do
+        if child:IsA("BasePart") and child.Name:match("^Slot%d+$") then
+            table.insert(slots, child)
+        end
+    end
+
+    table.sort(slots, function(a, b)
+        local aNumber = tonumber(a.Name:match("%d+")) or 0
+        local bNumber = tonumber(b.Name:match("%d+")) or 0
+        return aNumber < bNumber
+    end)
+
+    local layout = {}
+    for index, slot in ipairs(slots) do
+        local id = slot:GetAttribute("BrainrotId")
+        if slot:GetAttribute("Occupied") == true
+            and type(id) == "string"
+            and Meta[id] then
+            layout[index] = id
+        else
+            layout[index] = ""
+        end
+    end
+
+    local ok, encoded = pcall(function()
+        return HttpService:JSONEncode(layout)
+    end)
+
+    if ok then
+        player:SetAttribute("SavedGardenSlots", encoded)
+        print("[GARDEN] Saved placed layout:", player.Name, #slots, "slots")
+    else
+        warn("[GARDEN] Could not encode placed layout:", player.Name, encoded)
+    end
 end
 
 local function returnPlacedBrainrots(player, garden)
@@ -209,7 +249,10 @@ local function releaseGarden(player)
     local garden = gardens:FindFirstChild(name)
 
     if garden and garden:GetAttribute("OwnerUserId") == player.UserId then
-        -- Return deployed Brainrots before clearing the Garden
+        -- Persist each slot's Brainrot ID before returning models to Inventory.
+        saveGardenLayout(player, garden)
+
+        -- Return deployed Brainrots before clearing the shared Garden.
         returnPlacedBrainrots(player, garden)
 
         garden:SetAttribute("OwnerUserId", 0)
