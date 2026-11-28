@@ -129,6 +129,7 @@ local function returnPlacedBrainrots(player, garden)
             slot:SetAttribute("BrainrotId", "")
             slot:SetAttribute("BrainrotName", "")
             slot:SetAttribute("MoneyPerSecond", 0)
+            slot:SetAttribute("Rarity", "")
 
             local prompt = slot:FindFirstChild("PlacePrompt")
 
