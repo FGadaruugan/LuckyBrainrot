@@ -83,6 +83,12 @@ function Factory.Create(slot, data)
     local body
     local id = data.Id or ""
 
+    if type(id) ~= "string" or id == "" then
+        model:Destroy()
+        warn("[MODEL FACTORY] Refused to create Brainrot without a valid ID")
+        return nil
+    end
+
     local gold = Color3.fromRGB(255, 205, 75)
     local white = Color3.fromRGB(245, 245, 245)
     local dark = Color3.fromRGB(45, 45, 55)
@@ -397,6 +403,8 @@ function Factory.Create(slot, data)
 
     billboard(body, data)
 
+    model:SetAttribute("BrainrotId", id)
+    model:SetAttribute("BrainrotDisplayName", data.Name)
     model.Parent = slot
     return model
 end
