@@ -40,7 +40,14 @@ local function showStatus(message, color)
 end
 
 local function render(data)
-    if not data then return end
+    if not data or data.Ready == false then
+        button.Active = false
+        button.AutoButtonColor = false
+        button.Text = "LOADING"
+        priceText.Text = "PLEASE WAIT"
+        luckText.Text = "LUCK: --"
+        return
+    end
 
     luckText.Text = "LUCK: " .. tostring(data.Luck or 1) .. "x"
 
@@ -66,11 +73,34 @@ local function refresh()
         return DataRemote:InvokeServer()
     end)
 
-    if ok and data then
-        render(data)
-    else
+    if not ok or not data then
+        button.Active = false
+        button.AutoButtonColor = false
+        button.Text = "ERROR"
         showStatus("DATA ERROR", Color3.fromRGB(255, 100, 100))
+        return
     end
+
+    if data.Ready == false then
+        button.Active = false
+        button.AutoButtonColor = false
+        button.Text = "LOADING"
+        priceText.Text = "PLEASE WAIT"
+        luckText.Text = "LUCK: --"
+
+        local failed = tostring(data.Message or ""):find("LOAD FAILED", 1, true) ~= nil
+        if failed then
+            button.Text = "UNAVAILABLE"
+            showStatus(data.Message, Color3.fromRGB(255, 100, 100))
+            return
+        end
+
+        showStatus(data.Message or "LOADING DATA...", Color3.fromRGB(255, 220, 135))
+        task.delay(1, refresh)
+        return
+    end
+
+    render(data)
 end
 
 button.Activated:Connect(function()
