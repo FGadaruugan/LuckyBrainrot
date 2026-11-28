@@ -99,6 +99,24 @@ local function applyData(player, data)
         player:SetAttribute("RollUpgradeLevel", level)
         player:SetAttribute("RollLuckMultiplier", UpgradeLuck[level + 1])
 
+        -- Restore permanent Collection unlocks.
+        -- Backward compatibility: old saves did not contain this field,
+        -- so every previously owned Brainrot is unlocked automatically.
+        local discovered = data.DiscoveredBrainrots
+        if type(discovered) == "table" then
+            for id, isUnlocked in pairs(discovered) do
+                if Meta[id] and isUnlocked == true then
+                    player:SetAttribute("Collection_" .. id, true)
+                end
+            end
+        elseif type(data.Brainrots) == "table" then
+            for id, count in pairs(data.Brainrots) do
+                if Meta[id] and (tonumber(count) or 0) > 0 then
+                    player:SetAttribute("Collection_" .. id, true)
+                end
+            end
+        end
+
         -- Restore inventory
         if type(data.Brainrots) == "table" then
             for id, count in pairs(data.Brainrots) do
@@ -227,6 +245,24 @@ local function collectBrainrots(player)
     return counts
 end
 
+local function collectDiscoveredBrainrots(player, ownedCounts)
+    local discovered = {}
+
+    for id in pairs(Meta) do
+        local alreadyUnlocked =
+            player:GetAttribute("Collection_" .. id) == true
+        local currentlyOwned =
+            (tonumber(ownedCounts[id]) or 0) > 0
+
+        if alreadyUnlocked or currentlyOwned then
+            discovered[id] = true
+            player:SetAttribute("Collection_" .. id, true)
+        end
+    end
+
+    return discovered
+end
+
 local function savePlayer(player)
     local userId = player.UserId
 
@@ -268,11 +304,16 @@ local function savePlayer(player)
         0, 3
     )
 
+    local ownedCounts = collectBrainrots(player)
+    local discoveredBrainrots =
+        collectDiscoveredBrainrots(player, ownedCounts)
+
     local payload = {
-        Version = 1,
+        Version = 2,
         Money = math.max(0, money.Value),
         RollUpgradeLevel = level,
-        Brainrots = collectBrainrots(player),
+        Brainrots = ownedCounts,
+        DiscoveredBrainrots = discoveredBrainrots,
         UpdatedAt = os.time()
     }
 
