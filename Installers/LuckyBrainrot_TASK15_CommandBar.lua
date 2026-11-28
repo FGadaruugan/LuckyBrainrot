@@ -1,4 +1,4 @@
--- LUCKY BRAINROT TASK 15 HOTFIX V2
+-- LUCKY BRAINROT TASK 15 HOTFIX V3 - FINAL GARDEN DOUBLE SAVE
 -- Run in Roblox Studio Edit mode Command Bar (not during Play).
 -- Saves exact Garden slot IDs, migrates legacy profiles fairly, and lets SELL ALL
 -- remove both inventory and placed copies of the selected Brainrot.
@@ -26,6 +26,7 @@ local trackingConnections = {}
 -- PlayerRemoving and BindToClose must join the SAME job, not start duplicates.
 local activeSessions = {}
 local finalSaveStates = {}
+local finalGardenSnapshots = {}
 
 local MAX_RETRIES = 4
 local AUTOSAVE_INTERVAL = 45
@@ -532,7 +533,7 @@ local function buildPayload(player, money)
         RollUpgradeLevel = level,
         Brainrots = ownedCounts,
         DiscoveredBrainrots = discoveredBrainrots,
-        GardenSlots = buildGardenSlotsSnapshot(player),
+        GardenSlots = finalGardenSnapshots[player.UserId] or buildGardenSlotsSnapshot(player),
         UpdatedAt = os.time()
     }
 end
@@ -555,6 +556,59 @@ local function makeSignature(payload)
     end
 
     return table.concat(parts, "|")
+end
+
+local function getGardenLayoutStats(encoded)
+    if type(encoded) ~= "string" or encoded == "" then
+        return 0, 0
+    end
+
+    local ok, decoded = pcall(function()
+        return HttpService:JSONDecode(encoded)
+    end)
+
+    if not ok or type(decoded) ~= "table" then
+        return 0, 0
+    end
+
+    local occupied = 0
+    local total = #decoded
+
+    for index = 1, total do
+        local id = decoded[index]
+        if type(id) == "string" and Meta[id] then
+            occupied += 1
+        end
+    end
+
+    return occupied, total
+end
+
+local function captureFinalGardenSnapshot(player)
+    -- Capture while the assigned Garden is still available. If GardenService
+    -- already released it, use the layout GardenService captured beforehand.
+    local encoded = buildGardenSlotsSnapshot(player)
+
+    if type(encoded) ~= "string" or encoded == "" then
+        local stored = player:GetAttribute("SavedGardenSlots")
+        if type(stored) == "string" and stored ~= "" then
+            encoded = stored
+        else
+            encoded = "[]"
+        end
+    end
+
+    local occupied, total = getGardenLayoutStats(encoded)
+    finalGardenSnapshots[player.UserId] = encoded
+
+    print(
+        "[DATA] FINAL GARDEN SNAPSHOT:",
+        player.Name,
+        tostring(occupied) .. "/" .. tostring(total),
+        encoded
+    )
+
+    return occupied, total
 end
 
 local function savePlayer(player, force, deadline)
@@ -625,6 +679,21 @@ local function savePlayer(player, force, deadline)
 
         local payload = buildPayload(player, money)
         local signature = makeSignature(payload)
+
+        if force and finalGardenSnapshots[userId] then
+            local occupied, total = getGardenLayoutStats(payload.GardenSlots)
+            local totalBrainrots = 0
+            for _, count in pairs(payload.Brainrots) do
+                totalBrainrots += math.max(0, tonumber(count) or 0)
+            end
+            print(
+                "[DATA] FINAL SAVE PAYLOAD:",
+                player.Name,
+                "Money=" .. tostring(payload.Money),
+                "Brainrots=" .. tostring(totalBrainrots),
+                "Garden=" .. tostring(occupied) .. "/" .. tostring(total)
+            )
+        end
 
         if not force and signature == lastSavedSignature[userId] then
             dirty[userId] = false
@@ -729,6 +798,7 @@ local function cleanupPlayer(player)
     dirty[userId] = nil
     lastSavedSignature[userId] = nil
     saving[userId] = nil
+    finalGardenSnapshots[userId] = nil
 
     if activeSessions[userId] == player then
         activeSessions[userId] = nil
@@ -768,10 +838,19 @@ local function finalSavePlayer(player, source, sharedDeadline)
         deadline = deadline
     }
 
-    -- Set the state before the first yield so concurrent callbacks coalesce.
+    -- Set the state and freeze the Garden layout before the first yield.
+    -- This works regardless of whether GardenService or PlayerDataService
+    -- receives PlayerRemoving first.
     finalSaveStates[userId] = state
+    local gardenOccupied, gardenTotal = captureFinalGardenSnapshot(player)
 
     print("[DATA] FINAL SAVE START:", player.Name, source)
+    print(
+        "[DATA] FINAL SAVE WILL WRITE GARDEN:",
+        player.Name,
+        tostring(gardenOccupied) .. "/" .. tostring(gardenTotal),
+        "twice"
+    )
 
     -- GardenService returns deployed Brainrots during PlayerRemoving.
     -- This small handoff also allows BindToClose and PlayerRemoving to settle.
@@ -2412,9 +2491,10 @@ upsertSource(ServerScriptService, "LuckyBrainrot_SellService", "Script", sellSer
 upsertSource(ServerScriptService, "LuckyBrainrot_ModelFactory", "ModuleScript", modelFactorySource)
 
 print("[LUCKY BRAINROT] TASK 15 HOTFIX V2 INSTALLED")
-print("Updated: PlayerDataService - exact GardenSlots saved with player data")
+print("Updated: PlayerDataService - captures Garden slots before leave and writes them in BOTH final saves")
 print("Updated: GardenService - captures placed IDs before releasing Garden")
 print("Updated: GardenRestoreService - restores exact slots; legacy migration is balanced")
 print("Updated: SellService - SELL ALL includes placed Brainrots")
 print("Updated: ModelFactory - preserves Brainrot model ID")
+print("Final save: Money + Brainrots + GardenSlots are written twice in the same UpdateAsync payload")
 print("Preserved: LuckyBrainrot_PlayerData_v1 DataStore and existing saved inventory")
