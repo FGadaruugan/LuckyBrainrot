@@ -158,6 +158,19 @@ local function setupTracking(player, money, inventory)
         end)
     )
 
+    for _, attributeName in ipairs({
+        "DailyRewardLastClaimDay",
+        "DailyRewardStreak",
+        "DailyRewardTotalClaims"
+    }) do
+        table.insert(
+            connections,
+            player:GetAttributeChangedSignal(attributeName):Connect(function()
+                markDirty(player)
+            end)
+        )
+    end
+
     for _, id in ipairs(OrderedIds) do
         table.insert(
             connections,
@@ -240,6 +253,9 @@ local function applyData(player, data)
         player:SetAttribute("DataProfileState", "NEW")
         player:SetAttribute("SavedGardenSlots", "[]")
         player:SetAttribute("GardenRestoreComplete", false)
+        player:SetAttribute("DailyRewardLastClaimDay", 0)
+        player:SetAttribute("DailyRewardStreak", 0)
+        player:SetAttribute("DailyRewardTotalClaims", 0)
         print("[DATA] NEW PROFILE: empty Money and Brainrot inventory:", player.Name)
         return true
     end
@@ -251,6 +267,14 @@ local function applyData(player, data)
     player:SetAttribute("DataWasNew", false)
     player:SetAttribute("DataProfileState", "EXISTING")
     player:SetAttribute("GardenRestoreComplete", false)
+
+    local dailyData = type(data.DailyRewards) == "table" and data.DailyRewards or {}
+    player:SetAttribute("DailyRewardLastClaimDay",
+        math.max(0, math.floor(tonumber(dailyData.LastClaimDay) or 0)))
+    player:SetAttribute("DailyRewardStreak",
+        math.clamp(math.floor(tonumber(dailyData.Streak) or 0), 0, 7))
+    player:SetAttribute("DailyRewardTotalClaims",
+        math.max(0, math.floor(tonumber(dailyData.TotalClaims) or 0)))
 
     if type(data.GardenSlots) == "string" then
         player:SetAttribute("SavedGardenSlots", data.GardenSlots)
@@ -526,6 +550,11 @@ local function buildPayload(player, money)
         Brainrots = ownedCounts,
         DiscoveredBrainrots = discoveredBrainrots,
         GardenSlots = finalGardenSnapshots[player.UserId] or buildGardenSlotsSnapshot(player),
+        DailyRewards = {
+            LastClaimDay = math.max(0, math.floor(tonumber(player:GetAttribute("DailyRewardLastClaimDay")) or 0)),
+            Streak = math.clamp(math.floor(tonumber(player:GetAttribute("DailyRewardStreak")) or 0), 0, 7),
+            TotalClaims = math.max(0, math.floor(tonumber(player:GetAttribute("DailyRewardTotalClaims")) or 0))
+        },
         UpdatedAt = os.time()
     }
 end
@@ -534,7 +563,10 @@ local function makeSignature(payload)
     local parts = {
         string.format("Money=%.2f", tonumber(payload.Money) or 0),
         "Level=" .. tostring(payload.RollUpgradeLevel or 0),
-        "GardenSlots=" .. tostring(payload.GardenSlots or "")
+        "GardenSlots=" .. tostring(payload.GardenSlots or ""),
+        "DailyLast=" .. tostring(payload.DailyRewards.LastClaimDay),
+        "DailyStreak=" .. tostring(payload.DailyRewards.Streak),
+        "DailyClaims=" .. tostring(payload.DailyRewards.TotalClaims)
     }
 
     for _, id in ipairs(OrderedIds) do
