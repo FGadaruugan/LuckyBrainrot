@@ -575,8 +575,6 @@ local panelConfigs = {
     {Gui = "LuckyBrainrot_DailyRewardsGui", Panel = "DailyRewardsPanel",
         Width = 0.94, Height = 0.84, Y = 0.45,
         List = "RewardList", CellHeight = 82},
-    {Gui = "LuckyBrainrot_UpgradeGui", Panel = "UpgradePanel",
-        Width = 0.92, Height = 0.76, Y = 0.45}
 }
 
 local function configurePanel(config, compact, view)
@@ -694,6 +692,25 @@ local function configureScaledContainer(guiName, containerName, scaleValue, comp
     end
 end
 
+local function configureUpgradePanel(compact, view)
+    local screenGui = findGui("LuckyBrainrot_UpgradeGui")
+    local panel = findDescendant(screenGui, "UpgradePanel")
+    if not panel or not panel:IsA("GuiObject") then return end
+
+    local scale = ensureScale(panel, "LuckyBrainrotMobileScale")
+    if compact then
+        -- Keep the upgrade button small and dock it to the right above the bottom controls.
+        local scaleValue = view.X <= 390 and 0.62 or 0.68
+        setResponsive(scale, "Scale", scaleValue)
+        setResponsive(panel, "AnchorPoint", Vector2.new(1, 0.5))
+        setResponsive(panel, "Position", UDim2.new(1, -12, 0.62, 0))
+    else
+        restore(scale, "Scale")
+        restore(panel, "AnchorPoint")
+        restore(panel, "Position")
+    end
+end
+
 local function applyAll()
     scheduled = false
     local view = viewportSize()
@@ -717,14 +734,18 @@ local function applyAll()
     end
 
     if compact then
-        local hudScale = view.X <= 390 and 0.78 or 0.88
-        local rollScale = view.X <= 390 and 0.84 or 0.92
+        -- Mobile HUD is deliberately more compact than the desktop layout.
+        local hudScale = view.X <= 390 and 0.66 or 0.74
+        local rollScale = view.X <= 390 and 0.70 or 0.78
         configureScaledContainer("LuckyBrainrot_GardenHUD", "HUDContainer", hudScale, true, false)
         configureScaledContainer("LuckyBrainrot_RollGui", "RollContainer", rollScale, true, true)
     else
         configureScaledContainer("LuckyBrainrot_GardenHUD", "HUDContainer", 1, false, false)
         configureScaledContainer("LuckyBrainrot_RollGui", "RollContainer", 1, false, true)
     end
+
+    -- Upgrade is a small HUD control on phones, not a full-screen popup.
+    configureUpgradePanel(compact, view)
 end
 
 local function scheduleApply()
@@ -765,6 +786,7 @@ task.delay(0.4, applyAll)
 task.delay(1.4, applyAll)
 
 print("[LUCKY BRAINROT] TASK 17 MOBILE UI CONTROLLER READY")
+
 ]==]
 
 local function upsertSource(parent, name, className, code)
