@@ -529,20 +529,43 @@ local function savePlayer(player, force)
         end)
 
         if requestOk then
-            success = true
-            savedSignature = signature
-            break
-        end
+            lastSavedSignature[userId] = signature
 
-        warn(
-            string.format(
-                "[DATA] SAVE RETRY %d/%d for %s: %s",
-                attempt,
-                MAX_RETRIES,
-                player.Name,
-                tostring(result)
+            -- If Money or Inventory changed while UpdateAsync was yielding,
+            -- immediately take another fresh snapshot before leaving.
+            local currentPayload = buildPayload(player, money)
+            local currentSignature = makeSignature(currentPayload)
+
+            if currentSignature == signature then
+                success = true
+                savedSignature = signature
+                dirty[userId] = false
+                break
+            else
+                dirty[userId] = true
+                warn(
+                    "[DATA] State changed during save; writing latest snapshot:",
+                    player.Name
+                )
+
+                if attempt == MAX_RETRIES then
+                    -- The latest snapshot is still queued for the next
+                    -- autosave; do not report the completed write as failed.
+                    success = true
+                    savedSignature = signature
+                end
+            end
+        else
+            warn(
+                string.format(
+                    "[DATA] SAVE RETRY %d/%d for %s: %s",
+                    attempt,
+                    MAX_RETRIES,
+                    player.Name,
+                    tostring(result)
+                )
             )
-        )
+        end
     end
 
     if success then
@@ -634,6 +657,7 @@ local function loadPlayer(player)
     local currentMoney = getObjects(player)
     local initialPayload = buildPayload(player, currentMoney)
     lastSavedSignature[userId] = makeSignature(initialPayload)
+    dirty[userId] = false
 
     player:SetAttribute("DataLoaded", true)
     player:SetAttribute("DataLoadFailed", false)
