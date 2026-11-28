@@ -53,7 +53,7 @@ end
 local toggle = make("TextButton", gui, {
     Name = "CollectionToggle",
     AnchorPoint = Vector2.new(1, 0),
-    Position = UDim2.new(1, -18, 0, 100),
+    Position = UDim2.new(1, -18, 0, 148),
     Size = UDim2.fromOffset(148, 42),
     BackgroundColor3 = Color3.fromRGB(48, 95, 155),
     BorderSizePixel = 0,
@@ -341,6 +341,12 @@ toggle.Activated:Connect(function()
     panel.Visible = not panel.Visible
     if panel.Visible then
         refresh()
+    end
+end)
+
+player:GetAttributeChangedSignal("DataLoaded"):Connect(function()
+    if panel.Visible and player:GetAttribute("DataLoaded") == true then
+        task.delay(0.2, refresh)
     end
 end)
 
