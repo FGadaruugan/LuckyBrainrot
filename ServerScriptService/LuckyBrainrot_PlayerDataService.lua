@@ -143,6 +143,8 @@ local function loadPlayer(player)
 
     if not money then
         warn("[DATA] Player objects not ready:", player.Name)
+        player:SetAttribute("DataLoadFailed", true)
+        player:SetAttribute("DataLoaded", true)
         return
     end
 
