@@ -14,48 +14,72 @@ local Catalog = {
     NoobiniPizzanini = {
         Name = "Noobini Pizzanini",
         Money = 1,
+        Rarity = "Common",
+        Odds = 2,
+        Emoji = "🍕",
         Color = Color3.fromRGB(255, 190, 90)
     },
 
     LiriliLarila = {
         Name = "Lirili Larila",
         Money = 3,
+        Rarity = "Uncommon",
+        Odds = 4,
+        Emoji = "🐘",
         Color = Color3.fromRGB(110, 200, 255)
     },
 
     BrrBrrPatapim = {
         Name = "Brr Brr Patapim",
         Money = 8,
+        Rarity = "Rare",
+        Odds = 8,
+        Emoji = "🌳",
         Color = Color3.fromRGB(90, 190, 110)
     },
 
     TralaleroTralala = {
         Name = "Tralalero Tralala",
         Money = 20,
+        Rarity = "Epic",
+        Odds = 16,
+        Emoji = "🦈",
         Color = Color3.fromRGB(90, 135, 255)
     },
 
     BombardiroCrocodilo = {
         Name = "Bombardiro Crocodilo",
         Money = 60,
+        Rarity = "Legendary",
+        Odds = 32,
+        Emoji = "🐊",
         Color = Color3.fromRGB(225, 110, 90)
     },
 
     CappuccinoAssassino = {
         Name = "Cappuccino Assassino",
         Money = 200,
+        Rarity = "Mythic",
+        Odds = 64,
+        Emoji = "☕",
         Color = Color3.fromRGB(190, 135, 100)
     },
 
     TungTungTungSahur = {
         Name = "Tung Tung Tung Sahur",
         Money = 750,
+        Rarity = "Secret",
+        Odds = 128,
+        Emoji = "🥁",
         Color = Color3.fromRGB(200, 100, 240)
     },
 
     TrippiTroppi = {
         Name = "Trippi Troppi",
         Money = 2500,
+        Rarity = "Celestial",
+        Odds = 256,
+        Emoji = "🦐",
         Color = Color3.fromRGB(255, 210, 75)
     }
 }
@@ -205,7 +229,10 @@ local function prepareSlot(slot)
 
             item.Value += 1
             item:SetAttribute("DisplayName", data.Name)
+            item:SetAttribute("Rarity", data.Rarity)
+            item:SetAttribute("Odds", data.Odds)
             item:SetAttribute("MoneyPerSecond", data.Money)
+            item:SetAttribute("Emoji", data.Emoji)
 
             local placed = slot:FindFirstChild("PlacedBrainrot")
             if placed then placed:Destroy() end
@@ -214,6 +241,7 @@ local function prepareSlot(slot)
             slot:SetAttribute("BrainrotId", "")
             slot:SetAttribute("BrainrotName", "")
             slot:SetAttribute("MoneyPerSecond", 0)
+            slot:SetAttribute("Rarity", "")
 
             updatePrompt(slot)
             message(player, "Collected: " .. data.Name)
@@ -253,6 +281,7 @@ local function prepareSlot(slot)
         slot:SetAttribute("BrainrotId", brainrotId)
         slot:SetAttribute("BrainrotName", data.Name)
         slot:SetAttribute("MoneyPerSecond", data.Money)
+        slot:SetAttribute("Rarity", data.Rarity)
 
         createBrainrotModel(slot, data)
         updatePrompt(slot)
