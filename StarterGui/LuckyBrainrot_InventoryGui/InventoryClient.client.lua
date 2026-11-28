@@ -6,6 +6,7 @@ local remotes = RS:WaitForChild("LuckyBrainrotRemotes")
 
 local SelectRemote = remotes:WaitForChild("SelectBrainrot")
 local MessageRemote = remotes:WaitForChild("PlacementMessage")
+local SellRemote = remotes:WaitForChild("SellBrainrot")
 
 local gui = script.Parent
 local toggle = gui:WaitForChild("InventoryToggle")
@@ -19,6 +20,8 @@ local inventory = nil
 local folderConnections = {}
 local itemConnections = {}
 local messageVersion = 0
+local sellBusy = {}
+local confirmingAll = {}
 local rebuildInventory
 
 local RarityColors = {
@@ -43,6 +46,17 @@ local DefaultMeta = {
     TrippiTroppi = {Emoji = "🦐", Rarity = "Celestial", Odds = 256}
 }
 
+local SellValues = {
+    NoobiniPizzanini = 5,
+    LiriliLarila = 15,
+    BrrBrrPatapim = 40,
+    TralaleroTralala = 100,
+    BombardiroCrocodilo = 300,
+    CappuccinoAssassino = 1000,
+    TungTungTungSahur = 3750,
+    TrippiTroppi = 12500
+}
+
 local function formatMoney(value)
     value = tonumber(value) or 0
 
@@ -65,10 +79,39 @@ local function setSelectedText(text, color)
     end
 end
 
+local function restoreSelectionLabel()
+    if selectedId and selectedName then
+        local selectedItem = inventory and inventory:FindFirstChild(selectedId)
+        local count = selectedItem and selectedItem:IsA("IntValue")
+            and selectedItem.Value or 0
+
+        selectedLabel.Text = "Selected: " .. selectedName .. "  x" .. count
+        selectedLabel.TextColor3 = Color3.fromRGB(120, 235, 165)
+    else
+        selectedLabel.Text = "Selected: None"
+        selectedLabel.TextColor3 = Color3.fromRGB(220, 225, 235)
+    end
+end
+
+local function showStatus(text, color)
+    setSelectedText(text, color)
+    local version = messageVersion
+
+    task.delay(2.5, function()
+        if messageVersion == version and selectedLabel.Parent then
+            restoreSelectionLabel()
+        end
+    end)
+end
+
 local function clearGeneratedItems()
     for _, child in ipairs(list:GetChildren()) do
         if child:IsA("GuiObject")
-            and (child.Name:match("^ItemCard_") or child.Name == "EmptyLabel") then
+            and (
+                child.Name:match("^ItemCard_")
+                or child.Name:match("^ItemRow_")
+                or child.Name == "EmptyLabel"
+            ) then
             child:Destroy()
         end
     end
@@ -100,11 +143,11 @@ local function connectItem(item)
         if selectedId == item.Name and item.Value <= 0 then
             selectedId = nil
             selectedName = nil
-            setSelectedText("Selected: None")
+            setSelectedText("Selected: None", Color3.fromRGB(220, 225, 235))
         end
+
         task.defer(function()
             if inventory then
-                -- Rebuild is assigned below before events can fire.
                 rebuildInventory()
             end
         end)
@@ -129,6 +172,38 @@ local function selectItem(id, name)
 
     setSelectedText("Selected: " .. name, Color3.fromRGB(120, 235, 165))
     SelectRemote:FireServer(id)
+end
+
+local function sellItem(id, mode)
+    if sellBusy[id] then
+        return
+    end
+
+    sellBusy[id] = true
+
+    local ok, response = pcall(function()
+        return SellRemote:InvokeServer(id, mode)
+    end)
+
+    sellBusy[id] = nil
+
+    if not ok or type(response) ~= "table" then
+        showStatus("SELL FAILED - SERVER ERROR", Color3.fromRGB(255, 110, 110))
+        return
+    end
+
+    if response.Success then
+        showStatus(
+            "SOLD x" .. tostring(response.Amount)
+                .. "  +" .. formatMoney(response.Total),
+            Color3.fromRGB(105, 245, 155)
+        )
+    else
+        showStatus(
+            tostring(response.Message or "SELL FAILED"),
+            Color3.fromRGB(255, 145, 110)
+        )
+    end
 end
 
 function rebuildInventory()
@@ -156,7 +231,8 @@ function rebuildInventory()
     if selectedId then
         local selectedItem = inventory:FindFirstChild(selectedId)
 
-        if not selectedItem or not selectedItem:IsA("IntValue") or selectedItem.Value <= 0 then
+        if not selectedItem or not selectedItem:IsA("IntValue")
+            or selectedItem.Value <= 0 then
             selectedId = nil
             selectedName = nil
             setSelectedText("Selected: None")
@@ -170,13 +246,22 @@ function rebuildInventory()
         local odds = item:GetAttribute("Odds") or meta.Odds or "?"
         local emoji = item:GetAttribute("Emoji") or meta.Emoji or "🧩"
         local income = tonumber(item:GetAttribute("MoneyPerSecond")) or 0
+        local unitSellPrice = SellValues[item.Name] or math.max(1, math.floor(income * 5))
         local isSelected = selectedId == item.Name
         local rarityColor = RarityColors[rarity] or RarityColors.Common
 
+        local row = Instance.new("Frame")
+        row.Name = "ItemRow_" .. item.Name
+        row.Size = UDim2.new(1, -8, 0, 110)
+        row.BackgroundTransparency = 1
+        row.BorderSizePixel = 0
+        row.LayoutOrder = index
+        row.Parent = list
+
         local button = Instance.new("TextButton")
         button.Name = "ItemCard_" .. item.Name
-        button.Size = UDim2.new(1, -8, 0, 76)
-        button.LayoutOrder = index
+        button.Size = UDim2.new(1, 0, 0, 70)
+        button.Position = UDim2.new(0, 0, 0, 0)
         button.BorderSizePixel = 0
         button.AutoButtonColor = true
         button.BackgroundColor3 = isSelected
@@ -198,7 +283,7 @@ function rebuildInventory()
         button.TextWrapped = true
         button.TextXAlignment = Enum.TextXAlignment.Left
         button.TextYAlignment = Enum.TextYAlignment.Center
-        button.Parent = list
+        button.Parent = row
 
         local padding = Instance.new("UIPadding")
         padding.PaddingLeft = UDim.new(0, 12)
@@ -219,6 +304,62 @@ function rebuildInventory()
             selectItem(item.Name, displayName)
             rebuildInventory()
         end)
+
+        local sellOne = Instance.new("TextButton")
+        sellOne.Name = "SellOneButton"
+        sellOne.Position = UDim2.new(0, 0, 0, 76)
+        sellOne.Size = UDim2.new(0.49, -3, 0, 29)
+        sellOne.BackgroundColor3 = Color3.fromRGB(38, 145, 100)
+        sellOne.BorderSizePixel = 0
+        sellOne.Text = "SELL 1  " .. formatMoney(unitSellPrice)
+        sellOne.TextColor3 = Color3.fromRGB(255, 255, 255)
+        sellOne.TextSize = 11
+        sellOne.Font = Enum.Font.GothamBold
+        sellOne.Parent = row
+
+        local sellOneCorner = Instance.new("UICorner")
+        sellOneCorner.CornerRadius = UDim.new(0, 7)
+        sellOneCorner.Parent = sellOne
+
+        sellOne.Activated:Connect(function()
+            sellItem(item.Name, "One")
+        end)
+
+        local sellAll = Instance.new("TextButton")
+        sellAll.Name = "SellAllButton"
+        sellAll.Position = UDim2.new(0.51, 3, 0, 76)
+        sellAll.Size = UDim2.new(0.49, -3, 0, 29)
+        sellAll.BackgroundColor3 = Color3.fromRGB(190, 95, 65)
+        sellAll.BorderSizePixel = 0
+        sellAll.Text = "SELL ALL  " .. formatMoney(unitSellPrice * item.Value)
+        sellAll.TextColor3 = Color3.fromRGB(255, 255, 255)
+        sellAll.TextSize = 11
+        sellAll.Font = Enum.Font.GothamBold
+        sellAll.Parent = row
+
+        local sellAllCorner = Instance.new("UICorner")
+        sellAllCorner.CornerRadius = UDim.new(0, 7)
+        sellAllCorner.Parent = sellAll
+
+        sellAll.Activated:Connect(function()
+            if confirmingAll[item.Name] then
+                confirmingAll[item.Name] = nil
+                sellItem(item.Name, "All")
+                return
+            end
+
+            confirmingAll[item.Name] = true
+            sellAll.Text = "CONFIRM ALL?"
+            sellAll.BackgroundColor3 = Color3.fromRGB(210, 65, 65)
+
+            task.delay(3, function()
+                if confirmingAll[item.Name] and sellAll.Parent then
+                    confirmingAll[item.Name] = nil
+                    sellAll.Text = "SELL ALL  " .. formatMoney(unitSellPrice * item.Value)
+                    sellAll.BackgroundColor3 = Color3.fromRGB(190, 95, 65)
+                end
+            end)
+        end)
     end
 
     if #items == 0 then
@@ -236,7 +377,8 @@ function rebuildInventory()
 
     if selectedId and selectedName then
         local selectedItem = inventory:FindFirstChild(selectedId)
-        local count = selectedItem and selectedItem.Value or 0
+        local count = selectedItem and selectedItem:IsA("IntValue")
+            and selectedItem.Value or 0
         selectedLabel.Text = "Selected: " .. selectedName .. "  x" .. count
     elseif selectedLabel.Text == "" or selectedLabel.Text:match("^Selected:") then
         selectedLabel.Text = "Selected: None"
@@ -276,25 +418,10 @@ toggle.Activated:Connect(function()
 end)
 
 MessageRemote.OnClientEvent:Connect(function(text)
-    messageVersion += 1
-    local version = messageVersion
-
-    selectedLabel.Text = tostring(text)
-    selectedLabel.TextColor3 = Color3.fromRGB(255, 220, 135)
-
-    task.delay(2.5, function()
-        if messageVersion == version and selectedLabel.Parent then
-            if selectedId and selectedName then
-                local selectedItem = inventory and inventory:FindFirstChild(selectedId)
-                local count = selectedItem and selectedItem.Value or 0
-                selectedLabel.Text = "Selected: " .. selectedName .. "  x" .. count
-                selectedLabel.TextColor3 = Color3.fromRGB(120, 235, 165)
-            else
-                selectedLabel.Text = "Selected: None"
-                selectedLabel.TextColor3 = Color3.fromRGB(220, 225, 235)
-            end
-        end
-    end)
+    showStatus(
+        tostring(text),
+        Color3.fromRGB(255, 220, 135)
+    )
 end)
 
 local existing = player:FindFirstChild("BrainrotInventory")
@@ -323,4 +450,4 @@ if not layout then
     layout.Parent = list
 end
 
-print("[LUCKY BRAINROT] INVENTORY CLIENT TASK 10 READY")
+print("[LUCKY BRAINROT] INVENTORY CLIENT TASK 12 READY")
