@@ -60,7 +60,8 @@ end
 local function awardIncome(player, dt)
     -- Wait until saved data has finished loading so the first load
     -- cannot overwrite money earned during the loading period.
-    if player:GetAttribute("DataLoaded") ~= true then
+    if player:GetAttribute("DataLoaded") ~= true
+        or player:GetAttribute("DataLoadFailed") == true then
         return
     end
 
