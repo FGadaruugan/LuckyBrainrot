@@ -277,7 +277,7 @@ end
 local function waitForBudget(requestType)
     local started = os.clock()
 
-    while os.clock() - started < 6 do
+    while os.clock() - started < 2.5 do
         local ok, budget = pcall(function()
             return DataStoreService:GetRequestBudgetForRequestType(requestType)
         end)
@@ -427,54 +427,6 @@ local function makeSignature(payload)
     end
 
     return table.concat(parts, "|")
-end
-
-local function saveWithRetries(key, payload, player)
-    local lastError
-
-    for attempt = 1, MAX_RETRIES do
-        waitForBudget(Enum.DataStoreRequestType.UpdateAsync)
-
-        local success, result = pcall(function()
-            return Store:UpdateAsync(key, function(oldData)
-                -- Preserve any extra fields written by future game systems.
-                local merged = {}
-
-                if type(oldData) == "table" then
-                    for field, value in pairs(oldData) do
-                        merged[field] = value
-                    end
-                end
-
-                for field, value in pairs(payload) do
-                    merged[field] = value
-                end
-
-                return merged
-            end)
-        end)
-
-        if success then
-            return true, result
-        end
-
-        lastError = result
-        warn(
-            string.format(
-                "[DATA] SAVE RETRY %d/%d for %s: %s",
-                attempt,
-                MAX_RETRIES,
-                player.Name,
-                tostring(result)
-            )
-        )
-
-        if attempt < MAX_RETRIES then
-            task.wait(retryDelay(attempt))
-        end
-    end
-
-    return false, lastError
 end
 
 local function savePlayer(player, force)
