@@ -53,7 +53,7 @@ end
 local toggle = make("TextButton", gui, {
     Name = "CollectionToggle",
     AnchorPoint = Vector2.new(1, 0),
-    Position = UDim2.new(1, -18, 0, 148),
+    Position = UDim2.new(1, -18, 0, 205),
     Size = UDim2.fromOffset(148, 42),
     BackgroundColor3 = Color3.fromRGB(48, 95, 155),
     BorderSizePixel = 0,
