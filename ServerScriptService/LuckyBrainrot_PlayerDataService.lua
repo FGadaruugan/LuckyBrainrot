@@ -13,6 +13,11 @@ local dirty = {}
 local lastSavedSignature = {}
 local trackingConnections = {}
 
+-- One active Player object per user and one shared final-save job.
+-- PlayerRemoving and BindToClose must join the SAME job, not start duplicates.
+local activeSessions = {}
+local finalSaveStates = {}
+
 local MAX_RETRIES = 4
 local AUTOSAVE_INTERVAL = 45
 local AUTOSAVE_STAGGER = 1
@@ -274,20 +279,28 @@ local function applyData(player, data)
     return true
 end
 
-local function waitForBudget(requestType)
-    local started = os.clock()
+local function waitForBudget(requestType, deadline)
+    local waitUntil = os.clock() + 2.5
 
-    while os.clock() - started < 2.5 do
+    if deadline then
+        waitUntil = math.min(waitUntil, deadline)
+    end
+
+    while os.clock() < waitUntil do
         local ok, budget = pcall(function()
             return DataStoreService:GetRequestBudgetForRequestType(requestType)
         end)
 
         if not ok or type(budget) ~= "number" or budget >= 1 then
-            return
+            return true
         end
 
-        task.wait(0.25)
+        task.wait(0.2)
     end
+
+    -- During normal autosaves, let Roblox queue the request after a short
+    -- budget check. During shutdown, respect the hard final-save deadline.
+    return deadline == nil or os.clock() < deadline
 end
 
 local function retryDelay(attempt)
@@ -429,7 +442,7 @@ local function makeSignature(payload)
     return table.concat(parts, "|")
 end
 
-local function savePlayer(player, force)
+local function savePlayer(player, force, deadline)
     local userId = player.UserId
 
     if not loaded[userId] then
@@ -439,6 +452,9 @@ local function savePlayer(player, force)
 
     -- Serialize saves for this player instead of running overlapping writes.
     local waitDeadline = os.clock() + SAVE_WAIT_TIMEOUT
+    if deadline then
+        waitDeadline = math.min(waitDeadline, deadline)
+    end
 
     while saving[userId] do
         if os.clock() >= waitDeadline then
@@ -470,8 +486,26 @@ local function savePlayer(player, force)
     -- Rebuild the latest snapshot before every retry so changes made during
     -- a previous failed request are included in the next attempt.
     for attempt = 1, MAX_RETRIES do
+        if deadline and os.clock() >= deadline then
+            break
+        end
+
         if attempt > 1 then
-            task.wait(retryDelay(attempt - 1))
+            local delayTime = retryDelay(attempt - 1)
+
+            if deadline then
+                delayTime = math.min(delayTime, math.max(0, deadline - os.clock()))
+            end
+
+            if delayTime <= 0 then
+                break
+            end
+
+            task.wait(delayTime)
+        end
+
+        if deadline and os.clock() >= deadline then
+            break
         end
 
         local payload = buildPayload(player, money)
@@ -483,7 +517,14 @@ local function savePlayer(player, force)
             return true
         end
 
-        waitForBudget(Enum.DataStoreRequestType.UpdateAsync)
+        local budgetReady = waitForBudget(
+            Enum.DataStoreRequestType.UpdateAsync,
+            deadline
+        )
+
+        if not budgetReady then
+            break
+        end
 
         local requestOk, result = pcall(function()
             return Store:UpdateAsync(key, function(oldData)
@@ -573,10 +614,127 @@ local function cleanupPlayer(player)
     dirty[userId] = nil
     lastSavedSignature[userId] = nil
     saving[userId] = nil
+
+    if activeSessions[userId] == player then
+        activeSessions[userId] = nil
+    end
+end
+
+local FINAL_SAVE_COUNT = 2
+local FINAL_SAVE_WINDOW = 27
+local SHUTDOWN_SAVE_WINDOW = 26
+
+local function finalSavePlayer(player, source, sharedDeadline)
+    local userId = player.UserId
+    local existing = finalSaveStates[userId]
+
+    -- PlayerRemoving and BindToClose can overlap. The second caller waits
+    -- for the first caller's two writes instead of starting two more.
+    if existing then
+        local waitUntil = sharedDeadline or existing.deadline
+
+        while not existing.done and os.clock() < waitUntil do
+            task.wait(0.05)
+        end
+
+        if not existing.done then
+            warn("[DATA] FINAL SAVE WAIT DEADLINE:", player.Name, source)
+            return false, existing.successCount or 0
+        end
+
+        return existing.success, existing.successCount
+    end
+
+    local deadline = sharedDeadline or (os.clock() + FINAL_SAVE_WINDOW)
+    local state = {
+        done = false,
+        success = false,
+        successCount = 0,
+        deadline = deadline
+    }
+
+    -- Set the state before the first yield so concurrent callbacks coalesce.
+    finalSaveStates[userId] = state
+
+    print("[DATA] FINAL SAVE START:", player.Name, source)
+
+    -- GardenService returns deployed Brainrots during PlayerRemoving.
+    -- This small handoff also allows BindToClose and PlayerRemoving to settle.
+    task.wait(0.35)
+
+    if not loaded[userId] then
+        warn("[DATA] FINAL SAVE SKIPPED; DATA NOT LOADED:", player.Name)
+    else
+        for checkpoint = 1, FINAL_SAVE_COUNT do
+            if os.clock() >= deadline then
+                warn(
+                    "[DATA] FINAL SAVE DEADLINE BEFORE CHECKPOINT",
+                    checkpoint,
+                    player.Name
+                )
+                break
+            end
+
+            print(
+                string.format(
+                    "[DATA] FINAL SAVE %d/%d START:",
+                    checkpoint,
+                    FINAL_SAVE_COUNT
+                ),
+                player.Name
+            )
+
+            -- force=true guarantees two separate UpdateAsync writes even if
+            -- the data signature is unchanged between the checkpoints.
+            local ok = savePlayer(player, true, deadline)
+
+            if ok then
+                state.successCount += 1
+                print(
+                    string.format(
+                        "[DATA] FINAL SAVE %d/%d SUCCESS:",
+                        checkpoint,
+                        FINAL_SAVE_COUNT
+                    ),
+                    player.Name
+                )
+            else
+                warn(
+                    string.format(
+                        "[DATA] FINAL SAVE %d/%d FAILED:",
+                        checkpoint,
+                        FINAL_SAVE_COUNT
+                    ),
+                    player.Name
+                )
+            end
+        end
+    end
+
+    state.success = state.successCount == FINAL_SAVE_COUNT
+    state.done = true
+
+    if state.success then
+        print(
+            "[DATA] FINAL SAVE COMPLETE:",
+            player.Name,
+            tostring(state.successCount) .. "/" .. tostring(FINAL_SAVE_COUNT)
+        )
+    else
+        warn(
+            "[DATA] FINAL SAVE INCOMPLETE:",
+            player.Name,
+            tostring(state.successCount) .. "/" .. tostring(FINAL_SAVE_COUNT)
+        )
+    end
+
+    cleanupPlayer(player)
+    return state.success, state.successCount
 end
 
 local function loadPlayer(player)
     local userId = player.UserId
+    activeSessions[userId] = player
 
     player:SetAttribute("DataLoaded", false)
     player:SetAttribute("DataLoadFailed", false)
@@ -641,27 +799,21 @@ local function loadPlayer(player)
 end
 
 -- PLAYER JOIN
-Players.PlayerAdded:Connect(function(player)
+local function startPlayerSession(player)
+    activeSessions[player.UserId] = player
     task.spawn(loadPlayer, player)
-end)
+end
+
+Players.PlayerAdded:Connect(startPlayerSession)
 
 -- PLAYER LEAVE
 Players.PlayerRemoving:Connect(function(player)
-    -- Let GardenService return deployed Brainrots before taking the snapshot.
-    task.wait(0.35)
-
-    local saved = savePlayer(player, true)
-
-    if not saved then
-        warn("[DATA] FINAL LEAVE SAVE DID NOT COMPLETE:", player.Name)
-    end
-
-    cleanupPlayer(player)
+    finalSavePlayer(player, "PlayerRemoving")
 end)
 
 -- Existing players (useful when this script is restarted in Studio).
 for _, player in ipairs(Players:GetPlayers()) do
-    task.spawn(loadPlayer, player)
+    startPlayerSession(player)
 end
 
 -- STAGGERED AUTOSAVE: only changed player data is written.
@@ -672,7 +824,10 @@ task.spawn(function()
         local playerList = Players:GetPlayers()
 
         for _, player in ipairs(playerList) do
-            if loaded[player.UserId] and dirty[player.UserId] then
+            if loaded[player.UserId]
+                and dirty[player.UserId]
+                and not finalSaveStates[player.UserId] then
+
                 task.spawn(savePlayer, player, false)
             end
 
@@ -682,15 +837,30 @@ task.spawn(function()
 end)
 
 -- SERVER SHUTDOWN SAVE.
+-- All players use the same final-save routine as PlayerRemoving.
+-- Different users save in parallel; each user's two writes are sequential.
 game:BindToClose(function()
-    local pending = 0
+    local deadline = os.clock() + SHUTDOWN_SAVE_WINDOW
+    local playersToSave = {}
+
+    -- Include players whose PlayerRemoving callback already started and
+    -- players still connected when shutdown begins.
+    for userId, player in pairs(activeSessions) do
+        playersToSave[userId] = player
+    end
 
     for _, player in ipairs(Players:GetPlayers()) do
-        if loaded[player.UserId] then
+        playersToSave[player.UserId] = player
+    end
+
+    local pending = 0
+
+    for userId, player in pairs(playersToSave) do
+        if loaded[userId] or finalSaveStates[userId] then
             pending += 1
 
             task.spawn(function()
-                savePlayer(player, true)
+                finalSavePlayer(player, "BindToClose", deadline)
                 pending -= 1
             end)
         end
@@ -698,12 +868,17 @@ game:BindToClose(function()
 
     local started = os.clock()
 
-    while pending > 0 and os.clock() - started < 25 do
-        task.wait(0.1)
+    while pending > 0 and os.clock() - started < SHUTDOWN_SAVE_WINDOW do
+        task.wait(0.05)
     end
 
     if pending > 0 then
-        warn("[DATA] Shutdown save deadline reached with pending saves:", pending)
+        warn(
+            "[DATA] Shutdown final-save deadline reached. Pending players:",
+            pending
+        )
+    else
+        print("[DATA] SHUTDOWN FINAL SAVES FINISHED")
     end
 end)
 
