@@ -244,6 +244,7 @@ local obsoleteLocalScriptNames = {
     GardenHUDClient = true
 }
 local legacyControllerNames = {
+    LuckyBrainrot_MainUIClient = true,
     LuckyBrainrot_ResponsiveUIController = true,
     LuckyBrainrot_HUDContainerOnlyFix = true,
     LuckyBrainrot_HUDContainer_BottomPosition = true
@@ -2678,6 +2679,7 @@ print("[LUCKY BRAINROT] TASK 19 NEW UI INSTALLED")
 print("Main UI: LuckyBrainrot_MainUI / HUDRoot")
 print("Reused: Garden, Book, Daily, Upgrade and Roll gameplay systems")
 print("Panel actions: Garden/Book/Daily use BindableEvent requests; no GuiButton:Activate()")
+print("Legacy TASK 17 MainUIClient is kept disabled to prevent a duplicate HUD controller.")
 print("Bag flow: BagButton -> BagMain -> SELL -> SellMain")
 print("Bag selection and Sell 1 / Sell All use existing remotes")
 print("Added: responsive StatsPanel, LuckLabel, BagMain and SellMain")
