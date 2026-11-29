@@ -105,6 +105,36 @@ local function buildPatchedSource(object, patches)
             changed += 1
         elseif hits == 0 and source:find(newText, 1, true) then
             -- Already patched; safe to run the installer again.
+        elseif label == "sync server roll cooldown"
+            or label == "sync client roll cooldown" then
+            -- Accept an existing cooldown value even if it is not exactly 5.
+            local updated, count = source:gsub(
+                "local ROLL_COOLDOWN%s*=%s*[^\\r\\n]+",
+                newText,
+                1
+            )
+            if count ~= 1 then
+                error("TASK 18 could not locate ROLL_COOLDOWN in " .. object:GetFullName())
+            end
+            source = updated
+            changed += 1
+        elseif label == "rebalance upgrade costs" then
+            -- Upgrade values may already have been edited independently.
+            local updated, upgradeCount = source:gsub(
+                "local UpgradeCosts%s*=%s*[^\\r\\n]+",
+                "local UpgradeCosts = EconomyConfig.UpgradeCosts",
+                1
+            )
+            local updatedAgain, luckCount = updated:gsub(
+                "local LuckLevels%s*=%s*[^\\r\\n]+",
+                "local LuckLevels = EconomyConfig.LuckLevels",
+                1
+            )
+            if upgradeCount ~= 1 or luckCount ~= 1 then
+                error("TASK 18 could not locate UpgradeCosts/LuckLevels in " .. object:GetFullName())
+            end
+            source = updatedAgain
+            changed += 2
         else
             error("TASK 18 patch check failed for " .. object:GetFullName()
                 .. " [" .. label .. "], matches=" .. tostring(hits))
