@@ -35,8 +35,9 @@ V1.0 is published. Keep the published V1 experience stable; build and test V2.0 
   - **3 Secret**
   - **2 King**
 - The rarity counts sum to 60.
-- The **3 Secret** and **2 King** Brainrots are excluded from the normal Roll list and discovered through hidden/special methods.
-- Therefore **55 of the 60 new Brainrots** are in the normal Roll pool; 5 are special hidden discoveries.
+- The **3 Secret** Brainrots are included in the Roll pool as the rarest Roll results.
+- The **2 King** Brainrots are excluded from Roll entirely and must be discovered through separate hidden methods.
+- Therefore **58 of the 60 new Brainrots** are in the Roll pool; only the 2 King Brainrots are hidden outside Roll.
 - Current V1 roster count noted by user: **3 Normal, 4 Rare, 1 Legendary** (8 existing Brainrots). If retained, the roster after adding the 60 new ones will be 68 total.
 - Roll progression expands to **Level 8**.
 - **Auto Roll unlocks at Level 4**.
@@ -61,7 +62,7 @@ V1.0 is published. Keep the published V1 experience stable; build and test V2.0 
 ### Release sequence
 1. Verify TASK 22 Admin and V1 save/load stability.
 2. Implement and test Roll Level 4–8 and Auto Roll.
-3. Add 55 normal Roll Brainrots and 5 special hidden Brainrots.
+3. Add 58 Roll Brainrots, including the 3 extremely rare Secret results; add 2 King Brainrots as hidden non-Roll discoveries.
 4. Build the New Year event content and UI.
 5. Test mobile/PC, progression, economy exploits, and save migration.
 6. Prepare trailer/release notes and publish V2.0 only after Studio testing passes.
@@ -71,7 +72,7 @@ V1.0 is published. Keep the published V1 experience stable; build and test V2.0 
 - Keep major task names only; no fractional TASK numbering.
 - No V2.0 feature may wipe or silently reset V1 player data.
 - Trading remains out of scope unless the update finishes early and anti-duplication protections are designed.
-- Treat exact event dates, special discovery conditions, and Brainrot Roll odds as **not yet specified**.
+- Treat exact event dates, King discovery conditions, and Brainrot Roll odds (especially Secret odds) as **not yet specified**.
 
 ### V2.0 headline
 **NEW YEAR EVENT • 60 NEW BRAINROTS • 7 RARITIES • ROLL LEVEL 8 • AUTO ROLL**
