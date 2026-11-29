@@ -181,6 +181,7 @@ local targets = {
                 'local HttpService = game:GetService("HttpService")\nlocal ReplicatedStorage = game:GetService("ReplicatedStorage")\nlocal EconomyConfig = require(ReplicatedStorage:WaitForChild("LuckyBrainrot_EconomyConfig"))\n\nlocal Store',
                 "load wallet cap"
             },
+            {"local UpgradeLuck = {1, 2, 5, 10}", "local UpgradeLuck = EconomyConfig.LuckLevels", "use shared saved Luck levels"},
             {"    money.Value = math.max(0, tonumber(data.Money) or 0)", "    money.Value = EconomyConfig.ClampMoney(data.Money)", "clamp loaded wallet"},
             {"        Money = math.max(0, tonumber(money.Value) or 0),", "        Money = EconomyConfig.ClampMoney(money.Value),", "clamp saved wallet"}
         }
