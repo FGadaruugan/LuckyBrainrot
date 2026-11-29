@@ -24,6 +24,12 @@ Applies to the **main LuckyBrainrot game**, not the separate New Experience.
 - Old mobile/position controllers are disabled (not deleted) so they cannot override the new layout.
 - The previous Garden HUDContainer is hidden; its existing script is preserved.
 
+## Cleanup
+- Removed the retired TASK 17 `LuckyBrainrot_MobileUIController` and old `GardenHUDClient` scripts.
+- Removed the old `InventoryPanel`, `InventoryToggle`, and hidden `HUDContainer`; the new BagMain, SellMain, and StatsPanel replace them.
+- Kept active Garden Overview, Collection, Daily Rewards, Upgrade, Roll, economy, garden placement, and player-data systems.
+- The TASK 17 installer remains as historical setup documentation; do not rerun it after TASK 19.
+
 ## Installation
 
 Run `Installers/LuckyBrainrot_TASK19_NewUI_CommandBar.lua` in Roblox Studio **Edit Mode** using View → Command Bar.
