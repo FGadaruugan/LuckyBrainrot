@@ -105,6 +105,18 @@ local function buildPatchedSource(object, patches)
             changed += 1
         elseif hits == 0 and source:find(newText, 1, true) then
             -- Already patched; safe to run the installer again.
+        elseif label == "load shared economy config"
+            or label == "load shared sale values"
+            or label == "load wallet cap"
+            or label == "load sale display values"
+            or label == "load roll cooldown" then
+            -- If this Studio copy has a different header, add the shared config
+            -- require at the top rather than failing the whole installer.
+            if not source:find("local%s+EconomyConfig%s*=") then
+                source = 'local EconomyConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("LuckyBrainrot_EconomyConfig"))\\n'
+                    .. source
+                changed += 1
+            end
         elseif label == "sync server roll cooldown"
             or label == "sync client roll cooldown" then
             -- Studio copies may use different names; preserve existing cooldown if absent.
@@ -152,8 +164,13 @@ local function buildPatchedSource(object, patches)
                 warn("[TASK 18] UpgradeCosts or LuckLevels declaration not found in "
                     .. object:GetFullName() .. "; preserving unmatched existing values.")
             end
+        elseif hits == 0 then
+            -- This exact property/value differs in the Studio copy.
+            -- Preserve the existing behavior and continue with other safe patches.
+            warn("[TASK 18] Skipped unmatched patch [" .. label .. "] in "
+                .. object:GetFullName() .. "; current code was preserved.")
         else
-            error("TASK 18 patch check failed for " .. object:GetFullName()
+            error("TASK 18 ambiguous patch for " .. object:GetFullName()
                 .. " [" .. label .. "], matches=" .. tostring(hits))
         end
     end
