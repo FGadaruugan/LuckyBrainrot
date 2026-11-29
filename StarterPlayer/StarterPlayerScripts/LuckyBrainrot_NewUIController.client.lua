@@ -147,7 +147,6 @@ local buttonSpecs = {
     {
         Button = "BagButton",
         Gui = "LuckyBrainrot_InventoryGui",
-        Toggle = "InventoryToggle",
         Text = "🎒  BAG",
         Color = C.Blue
     },
@@ -164,18 +163,13 @@ local bindings = {}
 
 local function bindExistingToggle(spec)
     local toggleGui = findGui(spec.Gui)
-    local toggle = findDescendant(toggleGui, spec.Toggle)
     local button = hudRoot:FindFirstChild(spec.Button)
 
     if not button or not button:IsA("GuiButton") then
         return false
     end
-    if not toggle or not toggle:IsA("GuiButton") then
-        return false
-    end
 
-    -- BAG uses its own BagMain -> SellMain screens.
-    -- Do not call TextButton:Activate(); toggle visibility directly instead.
+    -- BAG uses only BagMain -> SellMain. The old InventoryToggle is retired.
     if spec.Button == "BagButton" then
         local bagMain = findDescendant(toggleGui, "BagMain")
         local sellMain = findDescendant(toggleGui, "SellMain")
@@ -188,7 +182,6 @@ local function bindExistingToggle(spec)
             BagMain = bagMain,
             SellMain = sellMain
         }
-        toggle.Visible = false
 
         if not button:GetAttribute("Task19ActionBound") then
             button.Activated:Connect(function()
@@ -209,6 +202,11 @@ local function bindExistingToggle(spec)
         end
 
         return true
+    end
+
+    local toggle = findDescendant(toggleGui, spec.Toggle)
+    if not toggle or not toggle:IsA("GuiButton") then
+        return false
     end
 
     bindings[spec.Button] = toggle
@@ -469,7 +467,6 @@ local panelGuiNames = {
 
 local panelNames = {
     "GardenOverviewPanel",
-    "InventoryPanel",
     "BagMain",
     "SellMain",
     "CollectionPanel",
