@@ -336,22 +336,6 @@ local function makeLabel(parent, name, text, position, size, textSize, color, fo
     return label
 end
 
-local toggle = Instance.new("TextButton")
-toggle.Name = "GardenOverviewToggle"
-toggle.AnchorPoint = Vector2.new(1, 0)
-toggle.Position = UDim2.new(1, -18, 0, 96)
-toggle.Size = UDim2.fromOffset(148, 42)
-toggle.BackgroundColor3 = Color3.fromRGB(38, 132, 103)
-toggle.BorderSizePixel = 0
-toggle.Text = "MY GARDEN"
-toggle.TextColor3 = Color3.new(1, 1, 1)
-toggle.TextSize = 14
-toggle.Font = Enum.Font.GothamBold
-toggle.AutoButtonColor = true
-toggle.ZIndex = 20
-toggle.Parent = screenGui
-addCorner(toggle, 10)
-addStroke(toggle, Color3.fromRGB(105, 235, 180), 1.5, 0.15)
 
 local panel = Instance.new("Frame")
 panel.Name = "GardenOverviewPanel"
@@ -664,7 +648,6 @@ local function toggleGardenPanel()
     end
 end
 
-toggle.Activated:Connect(toggleGardenPanel)
 openRequest.Event:Connect(toggleGardenPanel)
 
 closeButton.Activated:Connect(function()
@@ -691,6 +674,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("LuckyBrainrotRemotes")
 local CollectionRemote = remotes:WaitForChild("GetCollectionData")
+
+local oldToggle = gui:FindFirstChild("CollectionToggle")
+if oldToggle then oldToggle:Destroy() end
 
 local gui = script.Parent
 local openRequest = gui:FindFirstChild("Task19OpenRequest")
@@ -741,26 +727,6 @@ local function addCorner(parent, radius)
     })
 end
 
-local toggle = make("TextButton", gui, {
-    Name = "CollectionToggle",
-    AnchorPoint = Vector2.new(1, 0),
-    Position = UDim2.new(1, -18, 0, 205),
-    Size = UDim2.fromOffset(148, 42),
-    BackgroundColor3 = Color3.fromRGB(48, 95, 155),
-    BorderSizePixel = 0,
-    Text = "📖 COLLECTION",
-    TextColor3 = Color3.fromRGB(255, 255, 255),
-    TextSize = 14,
-    Font = Enum.Font.GothamBold,
-    AutoButtonColor = true,
-    ZIndex = 20
-})
-addCorner(toggle, 10)
-make("UIStroke", toggle, {
-    Color = Color3.fromRGB(125, 185, 255),
-    Thickness = 1.5,
-    Transparency = 0.1
-})
 
 local panel = make("Frame", gui, {
     Name = "CollectionPanel",
@@ -1035,7 +1001,6 @@ local function toggleCollectionPanel()
     end
 end
 
-toggle.Activated:Connect(toggleCollectionPanel)
 openRequest.Event:Connect(toggleCollectionPanel)
 
 player:GetAttributeChangedSignal("DataLoaded"):Connect(function()
@@ -1120,22 +1085,6 @@ for _, name in ipairs({"DailyRewardsToggle", "DailyRewardsPanel"}) do
     if old then old:Destroy() end
 end
 
-local toggle = make("TextButton", gui, {
-    Name = "DailyRewardsToggle",
-    AnchorPoint = Vector2.new(1, 0),
-    Position = UDim2.new(1, -18, 0, 260),
-    Size = UDim2.fromOffset(148, 42),
-    BackgroundColor3 = Color3.fromRGB(190, 117, 42),
-    BorderSizePixel = 0,
-    Text = "🎁 DAILY REWARDS",
-    TextColor3 = Color3.new(1, 1, 1),
-    TextSize = 13,
-    Font = Enum.Font.GothamBold,
-    AutoButtonColor = true,
-    ZIndex = 30
-})
-round(toggle, 10)
-outline(toggle, Color3.fromRGB(255, 205, 115), 1.5)
 
 local panel = make("Frame", gui, {
     Name = "DailyRewardsPanel",
@@ -1384,7 +1333,6 @@ local function toggleDailyPanel()
     if panel.Visible then refresh() end
 end
 
-toggle.Activated:Connect(toggleDailyPanel)
 openRequest.Event:Connect(toggleDailyPanel)
 close.Activated:Connect(function() panel.Visible = false end)
 
@@ -2204,17 +2152,13 @@ end
 local buttonSpecs = {
     {
         Button = "GardenButton",
-        Gui = "LuckyBrainrot_GardenHUD",
-        Toggle = "GardenOverviewToggle",
-        OpenEvent = "Task19OpenRequest",
+        Gui = "LuckyBrainrot_GardenHUD",        OpenEvent = "Task19OpenRequest",
         Text = "🌱  GARDEN",
         Color = C.Green
     },
     {
         Button = "BookButton",
-        Gui = "LuckyBrainrot_CollectionGui",
-        Toggle = "CollectionToggle",
-        OpenEvent = "Task19OpenRequest",
+        Gui = "LuckyBrainrot_CollectionGui",        OpenEvent = "Task19OpenRequest",
         Text = "📖  BOOK",
         Color = C.Purple
     },
@@ -2226,9 +2170,7 @@ local buttonSpecs = {
     },
     {
         Button = "DailyButton",
-        Gui = "LuckyBrainrot_DailyRewardsGui",
-        Toggle = "DailyRewardsToggle",
-        OpenEvent = "Task19OpenRequest",
+        Gui = "LuckyBrainrot_DailyRewardsGui",        OpenEvent = "Task19OpenRequest",
         Text = "🎁  DAILY",
         Color = C.Orange
     }
@@ -2236,7 +2178,7 @@ local buttonSpecs = {
 
 local bindings = {}
 
-local function bindExistingToggle(spec)
+local function bindTask19Action(spec)
     local toggleGui = findGui(spec.Gui)
     local button = hudRoot:FindFirstChild(spec.Button)
 
@@ -2294,11 +2236,6 @@ local function bindExistingToggle(spec)
     end
     if not request:IsA("BindableEvent") then
         return false
-    end
-
-    local legacyToggle = findDescendant(toggleGui, spec.Toggle)
-    if legacyToggle and legacyToggle:IsA("GuiButton") then
-        legacyToggle.Visible = false
     end
 
     bindings[spec.Button] = request
@@ -2589,20 +2526,20 @@ local function applyModalVisibility()
     end
 end
 
--- Wait for the existing GUI LocalScripts to create their toggles.
+-- Wait for the panel scripts to create their TASK 19 open-request events.
 for _, spec in ipairs(buttonSpecs) do
     local deadline = os.clock() + 25
     local connected = false
 
     repeat
-        connected = bindExistingToggle(spec)
+        connected = bindTask19Action(spec)
         if not connected then
             task.wait(0.25)
         end
     until connected or os.clock() >= deadline
 
     if not connected then
-        warn("[TASK 19] Existing toggle not found:", spec.Gui, spec.Toggle)
+        warn("[TASK 19] Could not bind TASK 19 action:", spec.Gui, spec.Button)
     end
 end
 
