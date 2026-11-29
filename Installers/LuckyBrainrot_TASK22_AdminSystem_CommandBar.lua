@@ -233,7 +233,10 @@ local function resolveUserId(query)
         local ok, name = pcall(function()
             return Players:GetNameFromUserIdAsync(numericId)
         end)
-        return numericId, ok and name or ("UserId " .. tostring(numericId))
+        if not ok or type(name) ~= "string" then
+            return nil, nil, "Roblox UserId was not found."
+        end
+        return numericId, name
     end
 
     local ok, userId = pcall(function()
