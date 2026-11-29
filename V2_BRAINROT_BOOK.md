@@ -1,6 +1,6 @@
 # Lucky Brainrot V2.0 — Brainrot Book & Name Roster
 
-Status: V2.0 planning roster. Names are the current proposed names from the planning conversation; balance, values, and discovery methods are still to be defined.
+Status: V2.0 planning roster. Names are the current proposed names from the planning conversation; balance, values, and visual designs may still be refined.
 
 ## Book organization
 
@@ -89,6 +89,30 @@ The Book keeps Brainrots from every game version, with no overwriting or mixing 
 1. Re Supremo
 2. Imperatore Infinito
 
+## King Brainrot acquisition rules
+
+### Re Supremo — New Year Event secret quest
+To unlock the secret quest entry:
+- The player must have discovered the V2.0 Roll Brainrots numbered **50–58**, or have those entries recorded in the Book.
+- Then complete the New Year Event secret quest.
+- Collect 5 special items.
+- Go to the secret location and claim Re Supremo.
+- Re Supremo Money/s: **$100M/s**.
+- Re Supremo is not obtainable through Roll.
+
+### Imperatore Infinito — secret location challenge
+Requirements and sequence:
+1. The player must have **more than 8 Divine Brainrots** in their Bag (at least 9).
+2. Go to the secret location.
+3. Stay there continuously for **1 hour**.
+4. If the player leaves the game before the hour completes, the timer resets to 0; it does not continue offline.
+5. After completing the hour, the player is teleported to the exchange step.
+6. The player must own Re Supremo. Re Supremo is a prerequisite and is **not consumed**.
+7. Consume 8 Divine Brainrots from the Bag; those 8 are removed.
+8. Grant Imperatore Infinito.
+- Imperatore Infinito Money/s: **$300M/s**.
+- Imperatore Infinito is not obtainable through Roll.
+
 ## Count check
 
 | Rarity | Count | Acquisition |
@@ -99,11 +123,11 @@ The Book keeps Brainrots from every game version, with no overwriting or mixing 
 | Mythic | 6 | Roll |
 | Divine | 4 | Roll |
 | Secret | 3 | Roll |
-| King | 2 | Separate hidden discovery methods |
+| King | 2 | Separate hidden methods |
 | **Total** | **60** | **58 Roll + 2 Hidden King** |
 
 ## Notes
 - The 58 Roll Brainrots use the per-Brainrot odds recorded in `TASK_ROADMAP.md`.
-- The 2 King Brainrots are excluded from Roll and require separate hidden discovery methods.
-- Brainrot values/income, visual designs, and exact Secret/King discovery conditions remain to be planned.
-- These entries should be added to the in-game Book under V2.0, separated by rarity. Keep all V1.0 entries intact.
+- The 2 King Brainrots are excluded from Roll and require the hidden acquisition rules above.
+- Keep all V1.0 entries intact when adding V2.0 to the in-game Book.
+- Mutation system is out of scope for V2.0; reconsider it for V3.0.
