@@ -20,7 +20,11 @@ if not hudRoot then
 end
 
 local statsPanel = hudRoot:WaitForChild("StatsPanel", 10)
-local luckLabel = hudRoot:WaitForChild("LuckLabel", 10)
+local luckRoot = hudRoot:WaitForChild("LuckLabel", 10)
+local luckLabel = luckRoot
+if luckRoot and not (luckRoot:IsA("TextLabel") or luckRoot:IsA("TextButton")) then
+    luckLabel = luckRoot:FindFirstChild("Task19Text")
+end
 local rollGui = playerGui:WaitForChild("LuckyBrainrot_RollGui", 20)
 local rollContainer = rollGui and rollGui:WaitForChild("RollContainer", 10)
 
@@ -283,12 +287,16 @@ local function applyLayout()
         statsPanel.ZIndex = 10
     end
 
+    if luckRoot then
+        luckRoot.AnchorPoint = Vector2.new(1, 0)
+        luckRoot.Position = UDim2.new(1, -xMargin, 0, luckTop)
+        luckRoot.Size = UDim2.fromOffset(luckWidth, luckHeight)
+        luckRoot.ZIndex = 20
+    end
     if luckLabel then
-        luckLabel.AnchorPoint = Vector2.new(1, 0)
-        luckLabel.Position = UDim2.new(1, -xMargin, 0, luckTop)
-        luckLabel.Size = UDim2.fromOffset(luckWidth, luckHeight)
+        luckLabel.Size = UDim2.fromScale(1, 1)
         luckLabel.TextSize = textSize + 2
-        luckLabel.ZIndex = 20
+        luckLabel.ZIndex = 21
     end
 
     if rollContainer then
