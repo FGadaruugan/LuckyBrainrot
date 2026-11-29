@@ -92,6 +92,7 @@ end
 local function buildPatchedSource(object, patches)
     local source = object.Source
     local changed = 0
+    local linePattern = "[^" .. string.char(13) .. string.char(10) .. "]*"
 
     for _, patch in ipairs(patches) do
         local oldText = patch[1]
@@ -122,7 +123,6 @@ local function buildPatchedSource(object, patches)
             -- Studio copies may use different names; preserve existing cooldown if absent.
             local variableName = label == "sync server roll cooldown"
                 and "ROLL_COOLDOWN" or "COOLDOWN"
-            local linePattern = "[^" .. string.char(13) .. string.char(10) .. "]*"
             local pattern = "local%s+" .. variableName .. "%s*=%s*" .. linePattern
             local updated, count = source:gsub(pattern, newText, 1)
 
