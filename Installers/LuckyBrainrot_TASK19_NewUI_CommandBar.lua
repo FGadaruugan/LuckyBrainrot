@@ -117,7 +117,7 @@ local function createStatCard(name, title, order)
     titleLabel.Size = UDim2.new(1, -6, 0, 14)
     titleLabel.Text = title
     titleLabel.TextColor3 = Color3.fromRGB(181, 199, 220)
-    titleLabel.TextSize = 9
+    titleLabel.TextSize = 7
     titleLabel.Font = Enum.Font.GothamBold
     titleLabel.TextXAlignment = Enum.TextXAlignment.Center
     titleLabel.ZIndex = 13
@@ -128,7 +128,7 @@ local function createStatCard(name, title, order)
     value.Size = UDim2.new(1, -4, 1, -20)
     value.Text = "--"
     value.TextColor3 = Color3.fromRGB(245, 249, 255)
-    value.TextSize = 14
+    value.TextSize = 10
     value.Font = Enum.Font.GothamBlack
     value.TextXAlignment = Enum.TextXAlignment.Center
     value.TextYAlignment = Enum.TextYAlignment.Center
@@ -139,7 +139,7 @@ end
 
 createStatCard("MoneyCard", "MONEY", 1)
 createStatCard("IncomeCard", "INCOME", 2)
-createStatCard("SlotsCard", "GARDEN SLOTS", 3)
+createStatCard("SlotsCard", "SLOTS", 3)
 
 -- Some existing projects already have a LuckLabel with a different GuiObject class.
 -- Preserve that object; use it as the visual container and add a TextLabel inside when needed.
@@ -496,22 +496,37 @@ local function applyLayout()
 
     local buttonWidth, buttonHeight, xMargin, textSize
     local statsWidth, statsHeight, statsBottom
+    local statsTitleSize, statsValueSize
     local luckWidth, luckHeight, luckTop
     local rollWidth, rollHeight, rollBottom
+    local rollCenterX = 0.5
 
     if phone then
-        buttonWidth, buttonHeight, xMargin, textSize = 104, 42, 9, 11
-        statsWidth, statsHeight, statsBottom = 190, 58, 72
-        luckWidth, luckHeight, luckTop = 116, 34, 10
+        buttonWidth, buttonHeight, xMargin, textSize = 86, 34, 7, 9
+        statsWidth, statsHeight, statsBottom = 102, 36, 8
+        statsTitleSize, statsValueSize = 6, 8
+        luckWidth, luckHeight, luckTop = 108, 30, 8
         rollWidth, rollHeight, rollBottom = 150, 60, 8
+        rollCenterX = 0.52
+
+        if view.X < 360 then
+            buttonWidth, buttonHeight, xMargin, textSize = 80, 32, 6, 8
+            statsWidth, statsHeight, statsBottom = 90, 32, 7
+            statsTitleSize, statsValueSize = 5, 7
+            luckWidth, luckHeight, luckTop = 100, 28, 7
+            rollWidth, rollHeight, rollBottom = 128, 54, 7
+            rollCenterX = 0.57
+        end
     elseif tablet then
-        buttonWidth, buttonHeight, xMargin, textSize = 132, 48, 16, 12
-        statsWidth, statsHeight, statsBottom = 270, 66, 88
-        luckWidth, luckHeight, luckTop = 140, 40, 14
-        rollWidth, rollHeight, rollBottom = 220, 78, 12
+        buttonWidth, buttonHeight, xMargin, textSize = 112, 40, 12, 10
+        statsWidth, statsHeight, statsBottom = 176, 48, 12
+        statsTitleSize, statsValueSize = 7, 10
+        luckWidth, luckHeight, luckTop = 132, 36, 12
+        rollWidth, rollHeight, rollBottom = 200, 68, 10
     else
         buttonWidth, buttonHeight, xMargin, textSize = 154, 50, 18, 13
         statsWidth, statsHeight, statsBottom = 350, 76, 18
+        statsTitleSize, statsValueSize = 8, 12
         luckWidth, luckHeight, luckTop = 164, 44, 16
         rollWidth, rollHeight, rollBottom = 270, 90, 16
     end
@@ -563,6 +578,25 @@ local function applyLayout()
         statsPanel.Position = UDim2.new(0, xMargin, 1, -statsBottom)
         statsPanel.Size = UDim2.fromOffset(statsWidth, statsHeight)
         statsPanel.ZIndex = 10
+
+        local statCards = {
+            {"MoneyCard", "MoneyValue"},
+            {"IncomeCard", "IncomeValue"},
+            {"SlotsCard", "SlotsValue"}
+        }
+        for _, info in ipairs(statCards) do
+            local card = statsPanel:FindFirstChild(info[1])
+            if card then
+                local title = card:FindFirstChild("Title")
+                local value = card:FindFirstChild(info[2])
+                if title and title:IsA("TextLabel") then
+                    title.TextSize = statsTitleSize
+                end
+                if value and value:IsA("TextLabel") then
+                    value.TextSize = statsValueSize
+                end
+            end
+        end
     end
 
     if luckRoot then
@@ -579,7 +613,7 @@ local function applyLayout()
 
     if rollContainer then
         rollContainer.AnchorPoint = Vector2.new(0.5, 1)
-        rollContainer.Position = UDim2.new(0.5, 0, 1, -rollBottom)
+        rollContainer.Position = UDim2.new(rollCenterX, 0, 1, -rollBottom)
         rollContainer.Size = UDim2.fromOffset(rollWidth, rollHeight)
     end
 end
