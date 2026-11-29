@@ -433,6 +433,8 @@ local panelGuiNames = {
 local panelNames = {
     "GardenOverviewPanel",
     "InventoryPanel",
+    "BagMain",
+    "SellMain",
     "CollectionPanel",
     "DailyRewardsPanel",
     "UpgradePanel"
