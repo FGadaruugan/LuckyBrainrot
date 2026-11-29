@@ -134,6 +134,7 @@ local buttonSpecs = {
         Button = "GardenButton",
         Gui = "LuckyBrainrot_GardenHUD",
         Toggle = "GardenOverviewToggle",
+        OpenEvent = "Task19OpenRequest",
         Text = "🌱  GARDEN",
         Color = C.Green
     },
@@ -141,6 +142,7 @@ local buttonSpecs = {
         Button = "BookButton",
         Gui = "LuckyBrainrot_CollectionGui",
         Toggle = "CollectionToggle",
+        OpenEvent = "Task19OpenRequest",
         Text = "📖  BOOK",
         Color = C.Purple
     },
@@ -154,6 +156,7 @@ local buttonSpecs = {
         Button = "DailyButton",
         Gui = "LuckyBrainrot_DailyRewardsGui",
         Toggle = "DailyRewardsToggle",
+        OpenEvent = "Task19OpenRequest",
         Text = "🎁  DAILY",
         Color = C.Orange
     }
@@ -204,19 +207,34 @@ local function bindExistingToggle(spec)
         return true
     end
 
-    local toggle = findDescendant(toggleGui, spec.Toggle)
-    if not toggle or not toggle:IsA("GuiButton") then
+    -- Garden / Book / Daily panel scripts own their refresh logic.
+    -- Request them through a BindableEvent instead of calling TextButton:Activate().
+    local requestName = spec.OpenEvent
+    if type(requestName) ~= "string" then
         return false
     end
 
-    bindings[spec.Button] = toggle
-    toggle.Visible = false
+    local request = toggleGui:FindFirstChild(requestName)
+    if not request then
+        request = Instance.new("BindableEvent")
+        request.Name = requestName
+        request.Parent = toggleGui
+    end
+    if not request:IsA("BindableEvent") then
+        return false
+    end
 
+    local legacyToggle = findDescendant(toggleGui, spec.Toggle)
+    if legacyToggle and legacyToggle:IsA("GuiButton") then
+        legacyToggle.Visible = false
+    end
+
+    bindings[spec.Button] = request
     if not button:GetAttribute("Task19ActionBound") then
         button.Activated:Connect(function()
             local target = bindings[spec.Button]
             if target and target.Parent then
-                target:Activate()
+                target:Fire()
             end
         end)
         button:SetAttribute("Task19ActionBound", true)
