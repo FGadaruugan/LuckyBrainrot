@@ -113,7 +113,7 @@ local function buildPatchedSource(object, patches)
             -- If this Studio copy has a different header, add the shared config
             -- require at the top rather than failing the whole installer.
             if not source:find("local%s+EconomyConfig%s*=") then
-                source = 'local EconomyConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("LuckyBrainrot_EconomyConfig"))\\n'
+                source = 'local EconomyConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("LuckyBrainrot_EconomyConfig"))\n'
                     .. source
                 changed += 1
             end
