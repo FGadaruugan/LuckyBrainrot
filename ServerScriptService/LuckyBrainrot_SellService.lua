@@ -214,6 +214,15 @@ SellRemote.OnServerInvoke = function(player, brainrotId, sellMode)
     local unitPrice = SellValues[brainrotId]
     local total = unitPrice * amount
 
+    -- Never remove a Brainrot if the wallet cannot pay its full sale value.
+    local currentMoney = EconomyConfig.ClampMoney(money.Value)
+    if currentMoney + total > EconomyConfig.MaxMoney then
+        return {
+            Success = false,
+            Message = "WALLET LIMIT REACHED. SPEND MONEY FIRST."
+        }
+    end
+
     -- All checks finish before changing money, inventory or Garden slots.
     lastSell[player.UserId] = now
 
