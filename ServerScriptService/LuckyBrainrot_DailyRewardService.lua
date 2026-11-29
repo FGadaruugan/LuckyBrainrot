@@ -3,6 +3,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local EconomyConfig = require(ReplicatedStorage:WaitForChild("LuckyBrainrot_EconomyConfig"))
 
 local remotes = ReplicatedStorage:FindFirstChild("LuckyBrainrotRemotes")
 if not remotes then
@@ -190,7 +191,7 @@ ClaimDailyReward.OnServerInvoke = function(player)
     )
 
     if reward.Kind == "Money" then
-        money.Value += reward.Amount
+        EconomyConfig.AddMoney(money, reward.Amount)
     elseif reward.Kind == "Brainrot" then
         if not giveBrainrot(player, inventory, reward.Id, reward.Amount) then
             player:SetAttribute("DailyRewardLastClaimDay", lastDay)
@@ -202,7 +203,7 @@ ClaimDailyReward.OnServerInvoke = function(player)
         end
     end
     if reward.BonusMoney then
-        money.Value += reward.BonusMoney
+        EconomyConfig.AddMoney(money, reward.BonusMoney)
     end
 
     print("[LUCKY DAILY]", player.Name, "DAY " .. tostring(day), reward.Title,
