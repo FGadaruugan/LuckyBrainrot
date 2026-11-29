@@ -2,6 +2,8 @@
 -- Pays each player from Brainrots placed in their own Garden.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local EconomyConfig = require(ReplicatedStorage:WaitForChild("LuckyBrainrot_EconomyConfig"))
 
 local root = workspace:WaitForChild("LuckyBrainrot")
 local gardens = root:WaitForChild("Gardens")
@@ -75,9 +77,7 @@ local function awardIncome(player, dt)
         return
     end
 
-    money.Value = math.floor(
-        (money.Value + income * dt) * 100 + 0.5
-    ) / 100
+    EconomyConfig.AddMoney(money, income * dt)
 end
 
 task.spawn(function()
