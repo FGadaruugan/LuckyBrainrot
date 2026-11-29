@@ -35,8 +35,15 @@ local function request(action, payload)
     return result
 end
 
-local roleResult = request("GetRole")
-local role = roleResult.Ok and roleResult.Role or nil
+local roleResult
+for attempt = 1, 8 do
+    roleResult = request("GetRole")
+    if roleResult.Ok then
+        break
+    end
+    task.wait(0.5)
+end
+local role = roleResult and roleResult.Ok and roleResult.Role or nil
 if role ~= "Super Admin" and role ~= "Small Admin" then
     adminButton.Visible = false
     return
@@ -178,7 +185,7 @@ local function runAction(action)
     local result = request(action, payload)
     setStatus(result.Message or (result.Ok and "Done." or "Action failed."), result.Ok == true)
     if result.Ok and (action == "SetMoney" or action == "AddMoney" or action == "RemoveMoney") then
-        task.delay(0.2, runLookup)
+        task.delay(0.4, runLookup)
     end
 end
 
