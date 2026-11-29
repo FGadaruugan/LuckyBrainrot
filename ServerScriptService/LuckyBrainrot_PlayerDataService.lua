@@ -5,6 +5,8 @@
 local Players = game:GetService("Players")
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local EconomyConfig = require(ReplicatedStorage:WaitForChild("LuckyBrainrot_EconomyConfig"))
 
 local Store = DataStoreService:GetDataStore("LuckyBrainrot_PlayerData_v1")
 
@@ -283,7 +285,7 @@ local function applyData(player, data)
         player:SetAttribute("SavedGardenSlots", nil)
     end
 
-    money.Value = math.max(0, tonumber(data.Money) or 0)
+    money.Value = EconomyConfig.ClampMoney(data.Money)
 
     local level = math.clamp(
         math.floor(tonumber(data.RollUpgradeLevel) or 0),
@@ -545,7 +547,7 @@ local function buildPayload(player, money)
 
     return {
         Version = 2,
-        Money = math.max(0, tonumber(money.Value) or 0),
+        Money = EconomyConfig.ClampMoney(money.Value),
         RollUpgradeLevel = level,
         Brainrots = ownedCounts,
         DiscoveredBrainrots = discoveredBrainrots,
