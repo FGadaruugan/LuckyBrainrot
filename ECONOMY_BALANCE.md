@@ -18,7 +18,8 @@ Applies to the **main LuckyBrainrot game**.
 - Wallet balance is capped at **$9,000,000,000,000**. Loads, passive income, sale payouts, and daily cash rewards all use the same clamp/add functions.
 - Roll cooldown is shared by server and client from one ReplicatedStorage ModuleScript.
 - UI labels now say **BASE 1 in N** because Luck upgrades improve actual weighted chances; the listed odds are the base odds, not the upgraded final probability.
-- Sale values are read from the same config by the server and Inventory UI, preventing display/server price mismatch.
+- Sale values are read from the same config by the server and Inventory UI. The SELL ALL button no longer shows an inventory-only estimate because the server also includes placed Garden copies.
+- Selling is rejected before inventory/Garden changes if the full payout would exceed the wallet cap, so the player cannot lose Brainrots for a partial or zero sale payout.
 
 ## Files changed
 
