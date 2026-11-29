@@ -3,6 +3,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local player = Players.LocalPlayer
 local gui = script.Parent
+local openRequest = gui:FindFirstChild("Task19OpenRequest")
+if not openRequest then
+    openRequest = Instance.new("BindableEvent")
+    openRequest.Name = "Task19OpenRequest"
+    openRequest.Parent = gui
+end
 local remotes = ReplicatedStorage:WaitForChild("LuckyBrainrotRemotes")
 local GetDailyRewards = remotes:WaitForChild("GetDailyRewards")
 local ClaimDailyReward = remotes:WaitForChild("ClaimDailyReward")
@@ -301,10 +307,13 @@ local function refresh()
     render(result)
 end
 
-toggle.Activated:Connect(function()
+local function toggleDailyPanel()
     panel.Visible = not panel.Visible
     if panel.Visible then refresh() end
-end)
+end
+
+toggle.Activated:Connect(toggleDailyPanel)
+openRequest.Event:Connect(toggleDailyPanel)
 close.Activated:Connect(function() panel.Visible = false end)
 
 claim.Activated:Connect(function()
