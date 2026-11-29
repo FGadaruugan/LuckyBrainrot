@@ -1,5 +1,6 @@
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
+local EconomyConfig = require(RS:WaitForChild("LuckyBrainrot_EconomyConfig"))
 local UserInputService = game:GetService("UserInputService")
 
 local player = Players.LocalPlayer
@@ -47,16 +48,7 @@ local DefaultMeta = {
     TrippiTroppi = {Emoji = "🦐", Rarity = "Celestial", Odds = 256}
 }
 
-local SellValues = {
-    NoobiniPizzanini = 5,
-    LiriliLarila = 15,
-    BrrBrrPatapim = 40,
-    TralaleroTralala = 100,
-    BombardiroCrocodilo = 300,
-    CappuccinoAssassino = 1000,
-    TungTungTungSahur = 3750,
-    TrippiTroppi = 12500
-}
+local SellValues = EconomyConfig.SellValues
 
 local function isCompactLayout()
     local camera = workspace.CurrentCamera
@@ -276,7 +268,7 @@ function rebuildInventory()
             and Color3.fromRGB(42, 112, 88)
             or Color3.fromRGB(43, 59, 82)
         button.Text = string.format(
-            "%s  %s  x%d\n%s  •  1 in %s\n%s/s each  •  %s/s total",
+            "%s  %s  x%d\n%s  •  BASE 1 in %s\n%s/s each  •  %s/s total",
             emoji,
             displayName,
             item.Value,
