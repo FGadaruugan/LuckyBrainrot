@@ -150,7 +150,12 @@ local targets = {
             },
             {"    money.Value += total", "    local awarded = EconomyConfig.AddMoney(money, total)", "cap sale payout"},
             {'        "+$" .. tostring(total)', '        "+$" .. tostring(awarded)', "log actual sale payout"},
-            {"        Total = total,", "        Total = awarded,", "return actual sale payout"}
+            {"        Total = total,", "        Total = awarded,", "return actual sale payout"},
+            {
+                "    local total = unitPrice * amount\n",
+                "    local total = unitPrice * amount\n\n    -- Never remove a Brainrot if the wallet cannot pay its full sale value.\n    local currentMoney = EconomyConfig.ClampMoney(money.Value)\n    if currentMoney + total > EconomyConfig.MaxMoney then\n        return {\n            Success = false,\n            Message = \"WALLET LIMIT REACHED. SPEND MONEY FIRST.\"\n        }\n    end\n",
+                "guard sale at wallet cap"
+            }
         }
     },
     {
@@ -205,7 +210,12 @@ local targets = {
                 "local SellValues = EconomyConfig.SellValues",
                 "sync inventory prices"
             },
-            {" •  1 in %s", " •  BASE 1 in %s", "label base odds"}
+            {" •  1 in %s", " •  BASE 1 in %s", "label base odds"},
+            {
+                "local unitSellPrice = SellValues[item.Name] or math.max(1, math.floor(income * 5))",
+                "local unitSellPrice = SellValues[item.Name] or math.max(1, math.floor(income * EconomyConfig.SellMultiplier))",
+                "sync fallback inventory sale multiplier"
+            }
         }
     },
     {
