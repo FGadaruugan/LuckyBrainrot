@@ -3,6 +3,13 @@ local Players = game:GetService("Players")
 local player = Players.LocalPlayer
 local screenGui = script.Parent
 
+local openRequest = screenGui:FindFirstChild("Task19OpenRequest")
+if not openRequest then
+    openRequest = Instance.new("BindableEvent")
+    openRequest.Name = "Task19OpenRequest"
+    openRequest.Parent = screenGui
+end
+
 local oldPanel = screenGui:FindFirstChild("GardenOverviewPanel")
 if oldPanel then
     oldPanel:Destroy()
@@ -367,12 +374,15 @@ local function updateGarden()
     summary.TextColor3 = Color3.fromRGB(133, 235, 185)
 end
 
-toggle.Activated:Connect(function()
+local function toggleGardenPanel()
     panel.Visible = not panel.Visible
     if panel.Visible then
         updateGarden()
     end
-end)
+end
+
+toggle.Activated:Connect(toggleGardenPanel)
+openRequest.Event:Connect(toggleGardenPanel)
 
 closeButton.Activated:Connect(function()
     panel.Visible = false
