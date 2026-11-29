@@ -117,7 +117,7 @@ local function createStatCard(name, title, order)
     titleLabel.Size = UDim2.new(1, -6, 0, 14)
     titleLabel.Text = title
     titleLabel.TextColor3 = Color3.fromRGB(181, 199, 220)
-    titleLabel.TextSize = 7
+    titleLabel.TextSize = 9
     titleLabel.Font = Enum.Font.GothamBold
     titleLabel.TextXAlignment = Enum.TextXAlignment.Center
     titleLabel.ZIndex = 13
@@ -128,7 +128,7 @@ local function createStatCard(name, title, order)
     value.Size = UDim2.new(1, -4, 1, -20)
     value.Text = "--"
     value.TextColor3 = Color3.fromRGB(245, 249, 255)
-    value.TextSize = 10
+    value.TextSize = 14
     value.Font = Enum.Font.GothamBlack
     value.TextXAlignment = Enum.TextXAlignment.Center
     value.TextYAlignment = Enum.TextYAlignment.Center
@@ -208,15 +208,15 @@ local function ensureActionButton(name, text, color, strokeColor)
     return button
 end
 
-ensureActionButton("GardenButton", "GARDEN",
+ensureActionButton("GardenButton", "🌱  GARDEN",
     Color3.fromRGB(40, 164, 112), Color3.fromRGB(112, 237, 179))
-ensureActionButton("BookButton", "BOOK",
+ensureActionButton("BookButton", "📖  BOOK",
     Color3.fromRGB(126, 88, 190), Color3.fromRGB(190, 157, 240))
-ensureActionButton("BagButton", "BAG",
+ensureActionButton("BagButton", "🎒  BAG",
     Color3.fromRGB(62, 116, 190), Color3.fromRGB(136, 185, 245))
-ensureActionButton("DailyButton", "DAILY",
+ensureActionButton("DailyButton", "🎁  DAILY",
     Color3.fromRGB(194, 124, 47), Color3.fromRGB(255, 207, 126))
-ensureActionButton("UpgradeButton", "UPGRADE",
+ensureActionButton("UpgradeButton", "⚡  UPGRADE",
     Color3.fromRGB(126, 88, 190), Color3.fromRGB(190, 157, 240))
 
 local upgradeGui = StarterGui:FindFirstChild("LuckyBrainrot_UpgradeGui")
@@ -412,32 +412,28 @@ local buttonSpecs = {
         Button = "GardenButton",
         Gui = "LuckyBrainrot_GardenHUD",
         Toggle = "GardenOverviewToggle",
-        Text = "GARDEN",
-        Icon = "🌱",
+        Text = "🌱  GARDEN",
         Color = C.Green
     },
     {
         Button = "BookButton",
         Gui = "LuckyBrainrot_CollectionGui",
         Toggle = "CollectionToggle",
-        Text = "BOOK",
-        Icon = "📖",
+        Text = "📖  BOOK",
         Color = C.Purple
     },
     {
         Button = "BagButton",
         Gui = "LuckyBrainrot_InventoryGui",
         Toggle = "InventoryToggle",
-        Text = "BAG",
-        Icon = "🎒",
+        Text = "🎒  BAG",
         Color = C.Blue
     },
     {
         Button = "DailyButton",
         Gui = "LuckyBrainrot_DailyRewardsGui",
         Toggle = "DailyRewardsToggle",
-        Text = "DAILY",
-        Icon = "🎁",
+        Text = "🎁  DAILY",
         Color = C.Orange
     }
 }
@@ -492,80 +488,10 @@ if upgradeClose and upgradeClose:IsA("GuiButton") then
     end)
 end
 
-local function applyButtonIconPlate(button, glyph, buttonHeight)
-    if not button or not button:IsA("GuiButton") then return end
-
-    local plate = button:FindFirstChild("IconPlate", true)
-    if plate and not plate:IsA("GuiObject") then
-        plate.Name = "IconPlate_Legacy"
-        plate = nil
-    end
-    if not plate then
-        plate = Instance.new("Frame")
-        plate.Name = "IconPlate"
-        plate.Parent = button
-    elseif plate.Parent ~= button then
-        -- Keep IconPlate as a direct child so its position is relative to the button.
-        plate.Parent = button
-    end
-
-    local iconSize = math.max(20, buttonHeight - 10)
-    plate.AnchorPoint = Vector2.new(0, 0.5)
-    plate.Position = UDim2.new(0, 5, 0.5, 0)
-    plate.Size = UDim2.fromOffset(iconSize, iconSize)
-    plate.BackgroundColor3 = button.BackgroundColor3:Lerp(Color3.new(0, 0, 0), 0.22)
-    plate.BackgroundTransparency = 0.08
-    plate.BorderSizePixel = 0
-    plate.ClipsDescendants = true
-    plate.Visible = true
-    plate.ZIndex = button.ZIndex + 1
-
-    local corner = plate:FindFirstChild("Task19IconCorner")
-    if not corner then
-        corner = Instance.new("UICorner")
-        corner.Name = "Task19IconCorner"
-        corner.Parent = plate
-    end
-    corner.CornerRadius = UDim.new(0, 7)
-
-    local glyphLabel = plate:FindFirstChild("Task19Glyph")
-    if not glyphLabel then
-        glyphLabel = Instance.new("TextLabel")
-        glyphLabel.Name = "Task19Glyph"
-        glyphLabel.Parent = plate
-    end
-    glyphLabel.BackgroundTransparency = 1
-    glyphLabel.BorderSizePixel = 0
-    glyphLabel.AnchorPoint = Vector2.new(0.5, 0.5)
-    glyphLabel.Position = UDim2.fromScale(0.5, 0.5)
-    glyphLabel.Size = UDim2.fromScale(1, 1)
-    glyphLabel.Text = glyph
-    glyphLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-    glyphLabel.TextSize = math.max(13, math.floor(iconSize * 0.64))
-    glyphLabel.Font = Enum.Font.GothamBlack
-    glyphLabel.TextXAlignment = Enum.TextXAlignment.Center
-    glyphLabel.TextYAlignment = Enum.TextYAlignment.Center
-    glyphLabel.ZIndex = plate.ZIndex + 1
-
-    local padding = button:FindFirstChild("Task19IconPadding")
-    if not padding then
-        padding = Instance.new("UIPadding")
-        padding.Name = "Task19IconPadding"
-        padding.Parent = button
-    end
-    padding.PaddingLeft = UDim.new(0, iconSize + 12)
-    padding.PaddingRight = UDim.new(0, 6)
-
-    if button:IsA("TextButton") then
-        button.TextXAlignment = Enum.TextXAlignment.Left
-    end
-end
-
 local function applyLayout()
     local view = getViewport()
     local touch = UserInputService.TouchEnabled
-    -- Detect phones in both portrait and landscape; width alone misses landscape phones.
-    local phone = (touch and math.min(view.X, view.Y) < 700) or view.X < 700
+    local phone = view.X < 700
     local tablet = touch and not phone or (not touch and view.X < 1000)
 
     local buttonWidth, buttonHeight, xMargin, textSize
@@ -576,39 +502,27 @@ local function applyLayout()
     local rollCenterX = 0.5
 
     if phone then
-        buttonWidth, buttonHeight, xMargin, textSize = 86, 34, 7, 9
-        statsWidth, statsHeight, statsBottom = 126, 46, 8
+        buttonWidth, buttonHeight, xMargin, textSize = 104, 42, 9, 11
+        statsWidth, statsHeight, statsBottom = 118, 44, 8
         statsTitleSize, statsValueSize = 7, 9
-        luckWidth, luckHeight, luckTop = 108, 30, 8
+        luckWidth, luckHeight, luckTop = 116, 34, 10
         rollWidth, rollHeight, rollBottom = 150, 60, 8
-        rollCenterX = 0.52
-
-        if math.min(view.X, view.Y) < 360 then
-            buttonWidth, buttonHeight, xMargin, textSize = 80, 32, 6, 8
-            statsWidth, statsHeight, statsBottom = 114, 42, 7
-            statsTitleSize, statsValueSize = 6, 8
-            luckWidth, luckHeight, luckTop = 100, 28, 7
-            rollWidth, rollHeight, rollBottom = 128, 54, 7
-            rollCenterX = 0.57
-        end
     elseif tablet then
-        buttonWidth, buttonHeight, xMargin, textSize = 112, 40, 12, 10
-        statsWidth, statsHeight, statsBottom = 204, 56, 12
+        buttonWidth, buttonHeight, xMargin, textSize = 132, 48, 16, 12
+        statsWidth, statsHeight, statsBottom = 190, 52, 12
         statsTitleSize, statsValueSize = 8, 11
-        luckWidth, luckHeight, luckTop = 132, 36, 12
-        rollWidth, rollHeight, rollBottom = 200, 68, 10
+        luckWidth, luckHeight, luckTop = 140, 40, 14
+        rollWidth, rollHeight, rollBottom = 220, 78, 12
     else
         buttonWidth, buttonHeight, xMargin, textSize = 154, 50, 18, 13
         statsWidth, statsHeight, statsBottom = 350, 76, 18
         statsTitleSize, statsValueSize = 8, 12
         luckWidth, luckHeight, luckTop = 164, 44, 16
         rollWidth, rollHeight, rollBottom = 270, 90, 16
-    end
 
     for _, spec in ipairs(buttonSpecs) do
         local button = hudRoot:FindFirstChild(spec.Button)
         if button and button:IsA("TextButton") then
-            button.AutomaticSize = Enum.AutomaticSize.None
             button.Size = UDim2.fromOffset(buttonWidth, buttonHeight)
             button.Text = spec.Text
             button.TextSize = textSize
@@ -619,7 +533,6 @@ local function applyLayout()
             button.BorderSizePixel = 0
             button.AutoButtonColor = true
             button.ZIndex = 20
-            applyButtonIconPlate(button, spec.Icon, buttonHeight)
 
             if spec.Button == "GardenButton" then
                 button.AnchorPoint = Vector2.new(0, 0.5)
@@ -640,9 +553,8 @@ local function applyLayout()
     if upgradeButton and upgradeButton:IsA("TextButton") then
         upgradeButton.AnchorPoint = Vector2.new(1, 0.5)
         upgradeButton.Position = UDim2.new(1, -xMargin, 0.67, 0)
-        upgradeButton.AutomaticSize = Enum.AutomaticSize.None
         upgradeButton.Size = UDim2.fromOffset(buttonWidth, buttonHeight)
-        upgradeButton.Text = "UPGRADE"
+        upgradeButton.Text = "⚡  UPGRADE"
         upgradeButton.TextSize = textSize
         upgradeButton.Font = Enum.Font.GothamBold
         upgradeButton.TextColor3 = C.Text
@@ -650,19 +562,9 @@ local function applyLayout()
         upgradeButton.BackgroundTransparency = 0
         upgradeButton.BorderSizePixel = 0
         upgradeButton.ZIndex = 20
-        applyButtonIconPlate(upgradeButton, "⚡", buttonHeight)
     end
 
     if statsPanel then
-        statsPanel.AutomaticSize = Enum.AutomaticSize.None
-        for _, constraint in ipairs(statsPanel:GetChildren()) do
-            if constraint:IsA("UISizeConstraint") then
-                constraint.MinSize = Vector2.new(0, 0)
-                constraint.MaxSize = Vector2.new(2000, 2000)
-            elseif constraint:IsA("UIAspectRatioConstraint") then
-                constraint.Enabled = false
-            end
-        end
         statsPanel.AnchorPoint = Vector2.new(0, 1)
         statsPanel.Position = UDim2.new(0, xMargin, 1, -statsBottom)
         statsPanel.Size = UDim2.fromOffset(statsWidth, statsHeight)
@@ -784,18 +686,7 @@ applyLayout()
 updateStats()
 updateLuck()
 applyModalVisibility()
-task.defer(function()
-    task.wait(1)
-    if statsPanel then
-        local count = 0
-        for _, spec in ipairs(buttonSpecs) do
-            local button = hudRoot:FindFirstChild(spec.Button)
-            if button and button:FindFirstChild("IconPlate") then count += 1 end
-        end
-        if upgradeButton and upgradeButton:FindFirstChild("IconPlate") then count += 1 end
-        print("[TASK 19] Mobile UI layout applied | StatsPanel:", statsPanel.AbsoluteSize, "| IconPlates:", count .. "/5")
-    end
-end)
+
 
 if Workspace.CurrentCamera then
     Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(applyLayout)
