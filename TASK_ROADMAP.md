@@ -8,8 +8,8 @@ This roadmap applies to the MAIN LuckyBrainrot game, not the separate New Experi
 | 16 | Daily Rewards | Previous task |
 | 17 | Mobile UI Optimization | Previous task |
 | 18 | Economy & Game Balance | Installed successfully in Roblox Studio; user confirmed proceeding |
-| 19 | New UI | Installed and iterated in Studio; six-column Bag grid confirmed by user. Garden/Book/Daily actions fixed with BindableEvents; cleanup installer rerun pending. |
-| 22 | Deferred Systems & Release Work | Previous TASK 19 Admin System, TASK 20 Bug Fix & Full Testing, and TASK 21 Final Polish & Release are postponed/combined under TASK 22 |
+| 19 | New UI | Complete. User confirmed the UI and legacy LocalScript cleanup installer work in Studio. Garden/Book/Daily actions use BindableEvents; active gameplay clients are preserved. |
+| 22 | Deferred Systems & Release Work | Next. Includes the Admin System, full bug-fix/testing pass, and final polish/release. Start with Admin System after confirming its role permissions. |
 
 ## Important project rules
 - Continue with the MAIN LuckyBrainrot game.
