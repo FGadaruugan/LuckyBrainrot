@@ -238,28 +238,22 @@ closeButton.Font = Enum.Font.GothamBlack
 closeButton.ZIndex = 100
 styleCorners(closeButton, 8, Color3.fromRGB(245, 151, 151))
 
--- Stop old positioning scripts from competing with the TASK 19 layout.
-local obsoleteLocalScriptNames = {
+-- Remove only retired TASK 17 / experimental HUD controllers.
+-- Active Garden, Collection, Daily, Inventory, Roll, Upgrade and TASK 19 clients are preserved.
+local retiredLocalScriptNames = {
     LuckyBrainrot_MobileUIController = true,
-    GardenHUDClient = true
-}
-local legacyControllerNames = {
+    GardenHUDClient = true,
     LuckyBrainrot_MainUIClient = true,
     LuckyBrainrot_ResponsiveUIController = true,
     LuckyBrainrot_HUDContainerOnlyFix = true,
     LuckyBrainrot_HUDContainer_BottomPosition = true
 }
 local removedLegacyScripts = 0
-local disabledControllers = 0
 for _, object in ipairs(game:GetDescendants()) do
-    if object:IsA("LocalScript") and obsoleteLocalScriptNames[object.Name] then
-        print("[TASK 19] Removed obsolete LocalScript:", object:GetFullName())
+    if object:IsA("LocalScript") and retiredLocalScriptNames[object.Name] then
+        print("[TASK 19] Removed retired LocalScript:", object:GetFullName())
         object:Destroy()
         removedLegacyScripts += 1
-    elseif object:IsA("LocalScript") and legacyControllerNames[object.Name] then
-        object.Disabled = true
-        disabledControllers += 1
-        print("[TASK 19] Disabled unverified legacy controller:", object:GetFullName())
     end
 end
 
@@ -2616,11 +2610,11 @@ print("[LUCKY BRAINROT] TASK 19 NEW UI INSTALLED")
 print("Main UI: LuckyBrainrot_MainUI / HUDRoot")
 print("Reused: Garden, Book, Daily, Upgrade and Roll gameplay systems")
 print("Panel actions: Garden/Book/Daily use BindableEvent requests; no GuiButton:Activate()")
-print("Legacy TASK 17 MainUIClient is kept disabled to prevent a duplicate HUD controller.")
+print("Retired TASK 17 / experimental HUD LocalScripts removed to prevent duplicate controllers.")
 print("Bag flow: BagButton -> BagMain -> SELL -> SellMain")
 print("Bag selection and Sell 1 / Sell All use existing remotes")
 print("Added: responsive StatsPanel, LuckLabel, BagMain and SellMain")
 print("Obsolete LocalScripts removed:", removedLegacyScripts)
-print("Unverified legacy layout controllers kept disabled:", disabledControllers)
+print("Only active gameplay and TASK 19 LocalScripts were preserved.")
 print("Preserved: Garden Overview, Collection, Daily Rewards, Upgrade, Roll, gameplay services and DataStore")
 print("Next: Stop -> Play, test each of the five buttons and Roll.")
