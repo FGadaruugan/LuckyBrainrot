@@ -597,8 +597,8 @@ local function renderBag(items)
     end
 
     local cellSize = bagGridLayout and bagGridLayout.CellSize.X.Offset or 48
-    local iconSize = math.max(18, math.floor(cellSize * 0.44))
-    local smallText = math.clamp(math.floor(cellSize * 0.17), 7, 10)
+    local iconSize = math.max(14, math.min(44, math.floor(cellSize * 0.50)))
+    local smallText = math.clamp(math.floor(cellSize * 0.16), 7, 11)
 
     for i,item in ipairs(items) do
         local name,rarity,odds,emoji,income=metadata(item)
@@ -632,17 +632,23 @@ local function renderBag(items)
         icon.TextXAlignment=Enum.TextXAlignment.Center
         icon.TextYAlignment=Enum.TextYAlignment.Center
 
+        local titleY=iconSize+4
+        local titleHeight=math.max(9,cellSize-titleY-3)
         local title=label(tile,"ItemName",name,
-            UDim2.new(0,2,0,iconSize+4),UDim2.new(1,-4,0,math.max(10,math.floor(cellSize*0.22))),
+            UDim2.new(0,2,0,titleY),UDim2.new(1,-4,0,titleHeight),
             smallText,Color3.fromRGB(246,249,255),Enum.Font.GothamBold)
         title.TextXAlignment=Enum.TextXAlignment.Center
         title.TextTruncate=Enum.TextTruncate.AtEnd
 
         local count=label(tile,"ItemCount","x"..tostring(item.Value),
-            UDim2.new(0,2,1,-math.max(15,math.floor(cellSize*0.25))),
-            UDim2.new(1,-4,0,math.max(12,math.floor(cellSize*0.23))),
-            math.max(8,smallText),selected and Color3.fromRGB(133,255,185) or rarityColor,
+            UDim2.new(1,-25,0,1),
+            UDim2.fromOffset(23,13),
+            math.max(7,smallText-1),Color3.fromRGB(255,255,255),
             Enum.Font.GothamBlack)
+        count.BackgroundColor3=Color3.fromRGB(22,31,45)
+        count.BackgroundTransparency=0.12
+        count.TextXAlignment=Enum.TextXAlignment.Center
+        corner(count,5)
         count.TextXAlignment=Enum.TextXAlignment.Center
         count.TextTruncate=Enum.TextTruncate.AtEnd
 
