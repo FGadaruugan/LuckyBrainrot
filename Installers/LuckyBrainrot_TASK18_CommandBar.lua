@@ -110,7 +110,8 @@ local function buildPatchedSource(object, patches)
             -- Studio copies may use different names; preserve existing cooldown if absent.
             local variableName = label == "sync server roll cooldown"
                 and "ROLL_COOLDOWN" or "COOLDOWN"
-            local pattern = "local%s+" .. variableName .. "%s*=%s*[^\\r\\n]*"
+            local linePattern = "[^" .. string.char(13) .. string.char(10) .. "]*"
+            local pattern = "local%s+" .. variableName .. "%s*=%s*" .. linePattern
             local updated, count = source:gsub(pattern, newText, 1)
 
             if count == 1 then
@@ -122,7 +123,7 @@ local function buildPatchedSource(object, patches)
             end
         elseif label == "use shared saved Luck levels" then
             local updated, count = source:gsub(
-                "local%s+UpgradeLuck%s*=%s*[^\\r\\n]*",
+                "local%s+UpgradeLuck%s*=%s*" .. linePattern,
                 "local UpgradeLuck = EconomyConfig.LuckLevels",
                 1
             )
@@ -136,12 +137,12 @@ local function buildPatchedSource(object, patches)
         elseif label == "rebalance upgrade costs" then
             -- Update whichever upgrade declarations exist in the Studio copy.
             local updated, upgradeCount = source:gsub(
-                "local%s+UpgradeCosts%s*=%s*[^\\r\\n]*",
+                "local%s+UpgradeCosts%s*=%s*" .. linePattern,
                 "local UpgradeCosts = EconomyConfig.UpgradeCosts",
                 1
             )
             local updatedAgain, luckCount = updated:gsub(
-                "local%s+LuckLevels%s*=%s*[^\\r\\n]*",
+                "local%s+LuckLevels%s*=%s*" .. linePattern,
                 "local LuckLevels = EconomyConfig.LuckLevels",
                 1
             )
