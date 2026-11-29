@@ -1,4 +1,5 @@
 local RS = game:GetService("ReplicatedStorage")
+local EconomyConfig = require(RS:WaitForChild("LuckyBrainrot_EconomyConfig"))
 local remotes = RS:WaitForChild("LuckyBrainrotRemotes")
 local RollRemote = remotes:WaitForChild("RollBrainrot")
 
@@ -12,7 +13,7 @@ local busy = false
 local ROLL_DURATION = 2
 local PREVIEW_COUNT = 15
 local RESULT_DURATION = 2
-local COOLDOWN = 5
+local COOLDOWN = EconomyConfig.RollCooldownSeconds
 
 local previewList = {
     {Name = "Noobini Pizzanini", Odds = 2, Emoji = "🍕"},
@@ -26,7 +27,7 @@ local previewList = {
 }
 
 local function showBrainrot(item)
-    oddsText.Text = "1 in " .. tostring(item.Odds)
+    oddsText.Text = "BASE 1 in " .. tostring(item.Odds)
     nameText.Text = item.Name
 
     oddsText.Visible = true
