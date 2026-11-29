@@ -239,18 +239,26 @@ closeButton.ZIndex = 100
 styleCorners(closeButton, 8, Color3.fromRGB(245, 151, 151))
 
 -- Stop old positioning scripts from competing with the TASK 19 layout.
-local legacyControllerNames = {
+local obsoleteLocalScriptNames = {
     LuckyBrainrot_MobileUIController = true,
+    GardenHUDClient = true
+}
+local legacyControllerNames = {
     LuckyBrainrot_ResponsiveUIController = true,
     LuckyBrainrot_HUDContainerOnlyFix = true,
     LuckyBrainrot_HUDContainer_BottomPosition = true
 }
+local removedLegacyScripts = 0
 local disabledControllers = 0
 for _, object in ipairs(game:GetDescendants()) do
-    if object:IsA("LocalScript") and legacyControllerNames[object.Name] then
+    if object:IsA("LocalScript") and obsoleteLocalScriptNames[object.Name] then
+        print("[TASK 19] Removed obsolete LocalScript:", object:GetFullName())
+        object:Destroy()
+        removedLegacyScripts += 1
+    elseif object:IsA("LocalScript") and legacyControllerNames[object.Name] then
         object.Disabled = true
         disabledControllers += 1
-        print("[TASK 19] Disabled legacy layout controller:", object:GetFullName())
+        print("[TASK 19] Disabled unverified legacy controller:", object:GetFullName())
     end
 end
 
@@ -277,9 +285,16 @@ inventoryGui.ResetOnSpawn = false
 inventoryGui.DisplayOrder = 85
 inventoryGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
+-- These old inventory controls are no longer used by BagMain/SellMain.
 local legacyInventoryPanel = findDescendant(inventoryGui, "InventoryPanel")
 if legacyInventoryPanel and legacyInventoryPanel:IsA("GuiObject") then
-    legacyInventoryPanel.Visible = false
+    legacyInventoryPanel:Destroy()
+    print("[TASK 19] Removed duplicate InventoryPanel")
+end
+local legacyInventoryToggle = findDescendant(inventoryGui, "InventoryToggle")
+if legacyInventoryToggle and legacyInventoryToggle:IsA("GuiButton") then
+    legacyInventoryToggle:Destroy()
+    print("[TASK 19] Removed duplicate InventoryToggle")
 end
 
 local function task19Ensure(parent, name, className)
@@ -438,7 +453,6 @@ local MessageRemote = remotes:WaitForChild("PlacementMessage")
 local SellRemote = remotes:WaitForChild("SellBrainrot")
 
 local gui = script.Parent
-local toggle = gui:WaitForChild("InventoryToggle")
 local bagMain = gui:WaitForChild("BagMain")
 local sellMain = gui:WaitForChild("SellMain")
 local bagList = bagMain:WaitForChild("ItemList")
@@ -754,9 +768,6 @@ bagMain:WaitForChild("SellButton").Activated:Connect(openSell)
 bagMain:WaitForChild("CloseButton").Activated:Connect(closePanels)
 sellMain:WaitForChild("BackButton").Activated:Connect(openBag)
 sellMain:WaitForChild("CloseButton").Activated:Connect(closePanels)
-toggle.Activated:Connect(function()
-    if bagMain.Visible or sellMain.Visible then closePanels() else openBag() end
-end)
 MessageRemote.OnClientEvent:Connect(function(text)
     setStatus(tostring(text),Color3.fromRGB(255,220,135))
 end)
@@ -899,7 +910,8 @@ sellMain.Visible = false
 local gardenGui = StarterGui:FindFirstChild("LuckyBrainrot_GardenHUD")
 local oldHud = findDescendant(gardenGui, "HUDContainer")
 if oldHud and oldHud:IsA("GuiObject") then
-    oldHud.Visible = false
+    oldHud:Destroy()
+    print("[TASK 19] Removed duplicate old HUDContainer; StatsPanel is the active HUD")
 end
 
 local controllerSource = [==[
@@ -1052,7 +1064,6 @@ local buttonSpecs = {
     {
         Button = "BagButton",
         Gui = "LuckyBrainrot_InventoryGui",
-        Toggle = "InventoryToggle",
         Text = "🎒  BAG",
         Color = C.Blue
     },
@@ -1069,18 +1080,13 @@ local bindings = {}
 
 local function bindExistingToggle(spec)
     local toggleGui = findGui(spec.Gui)
-    local toggle = findDescendant(toggleGui, spec.Toggle)
     local button = hudRoot:FindFirstChild(spec.Button)
 
     if not button or not button:IsA("GuiButton") then
         return false
     end
-    if not toggle or not toggle:IsA("GuiButton") then
-        return false
-    end
 
-    -- BAG uses its own BagMain -> SellMain screens.
-    -- Do not call TextButton:Activate(); toggle visibility directly instead.
+    -- BAG uses only BagMain -> SellMain. The old InventoryToggle is retired.
     if spec.Button == "BagButton" then
         local bagMain = findDescendant(toggleGui, "BagMain")
         local sellMain = findDescendant(toggleGui, "SellMain")
@@ -1093,7 +1099,6 @@ local function bindExistingToggle(spec)
             BagMain = bagMain,
             SellMain = sellMain
         }
-        toggle.Visible = false
 
         if not button:GetAttribute("Task19ActionBound") then
             button.Activated:Connect(function()
@@ -1114,6 +1119,11 @@ local function bindExistingToggle(spec)
         end
 
         return true
+    end
+
+    local toggle = findDescendant(toggleGui, spec.Toggle)
+    if not toggle or not toggle:IsA("GuiButton") then
+        return false
     end
 
     bindings[spec.Button] = toggle
@@ -1374,7 +1384,6 @@ local panelGuiNames = {
 
 local panelNames = {
     "GardenOverviewPanel",
-    "InventoryPanel",
     "BagMain",
     "SellMain",
     "CollectionPanel",
@@ -1499,6 +1508,7 @@ print("Reused: Garden, Book, Daily, Upgrade and Roll gameplay systems")
 print("Bag flow: BagButton -> BagMain -> SELL -> SellMain")
 print("Bag selection and Sell 1 / Sell All use existing remotes")
 print("Added: responsive StatsPanel, LuckLabel, BagMain and SellMain")
-print("Legacy layout controllers disabled:", disabledControllers)
-print("Preserved: all gameplay LocalScripts, ServerScripts and DataStore")
+print("Obsolete LocalScripts removed:", removedLegacyScripts)
+print("Unverified legacy layout controllers kept disabled:", disabledControllers)
+print("Preserved: Garden Overview, Collection, Daily Rewards, Upgrade, Roll, gameplay services and DataStore")
 print("Next: Stop -> Play, test each of the five buttons and Roll.")
