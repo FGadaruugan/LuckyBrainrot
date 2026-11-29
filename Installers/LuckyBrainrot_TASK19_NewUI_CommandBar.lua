@@ -448,6 +448,7 @@ local sellList = sellMain:WaitForChild("SellList")
 local sellStatus = sellMain:WaitForChild("StatusLabel")
 
 local selectedId, selectedName, inventory, rebuildInventory
+local bagGridLayout
 local folderConnections, itemConnections = {}, {}
 local sellBusy, confirmingAll = {}, {}
 
@@ -583,49 +584,71 @@ local function selectItem(item)
 end
 
 local function renderBag(items)
+    clearRows(bagList,"BagTile_")
     clearRows(bagList,"BagRow_")
+
     local copies=0
     for _,item in ipairs(items) do copies+=item.Value end
     bagSubtitle.Text=string.format("%d TYPES  •  %d BRAINROTS OWNED",#items,copies)
-    if #items==0 then empty(bagList,"BagRow_Empty","YOUR BAG IS EMPTY\nGo to ROLL and find your first Brainrot!"); return end
 
-    local isSmall=compact()
+    if #items==0 then
+        empty(bagList,"BagTile_Empty","YOUR BAG IS EMPTY")
+        return
+    end
+
+    local cellSize = bagGridLayout and bagGridLayout.CellSize.X.Offset or 48
+    local iconSize = math.max(18, math.floor(cellSize * 0.44))
+    local smallText = math.clamp(math.floor(cellSize * 0.17), 7, 10)
+
     for i,item in ipairs(items) do
         local name,rarity,odds,emoji,income=metadata(item)
         local selected=selectedId==item.Name
         local rarityColor=RarityColors[rarity] or RarityColors.Common
-        local row=Instance.new("Frame")
-        row.Name="BagRow_"..item.Name; row.LayoutOrder=i
-        row.Size=UDim2.new(1,-8,0,isSmall and 78 or 82)
-        row.BackgroundColor3=selected and Color3.fromRGB(37,100,79) or Color3.fromRGB(35,52,73)
-        row.BorderSizePixel=0; row.Parent=bagList; corner(row,10)
-        stroke(row,selected and Color3.fromRGB(104,237,159) or rarityColor,selected and 2 or 1)
+
+        local tile=Instance.new("TextButton")
+        tile.Name="BagTile_"..item.Name
+        tile.LayoutOrder=i
+        tile.Size=UDim2.fromOffset(cellSize,cellSize)
+        tile.BackgroundColor3=selected and Color3.fromRGB(37,100,79) or Color3.fromRGB(35,52,73)
+        tile.BorderSizePixel=0
+        tile.AutoButtonColor=true
+        tile.Text=""
+        tile.Parent=bagList
+        corner(tile,9)
+        stroke(tile,selected and Color3.fromRGB(104,237,159) or rarityColor,selected and 2 or 1)
 
         local plate=Instance.new("Frame")
-        plate.Name="ItemIconPlate"; plate.Position=UDim2.fromOffset(9,10)
-        plate.Size=UDim2.fromOffset(isSmall and 48 or 54,isSmall and 48 or 54)
-        plate.BackgroundColor3=Color3.fromRGB(50,70,95); plate.BorderSizePixel=0
-        plate.Parent=row; corner(plate,10)
+        plate.Name="ItemIconPlate"
+        plate.AnchorPoint=Vector2.new(0.5,0)
+        plate.Position=UDim2.new(0.5,0,0,3)
+        plate.Size=UDim2.fromOffset(iconSize,iconSize)
+        plate.BackgroundColor3=Color3.fromRGB(50,70,95)
+        plate.BorderSizePixel=0
+        plate.Parent=tile
+        corner(plate,7)
+
         local icon=label(plate,"Icon",emoji,UDim2.fromScale(0,0),UDim2.fromScale(1,1),
-            isSmall and 23 or 26,Color3.new(1,1,1),Enum.Font.GothamBlack)
+            math.max(12,math.floor(iconSize*0.68)),Color3.new(1,1,1),Enum.Font.GothamBlack)
         icon.TextXAlignment=Enum.TextXAlignment.Center
+        icon.TextYAlignment=Enum.TextYAlignment.Center
 
-        local left=isSmall and 64 or 72
-        local width=isSmall and -150 or -180
-        local title=label(row,"ItemName",name.."  x"..item.Value,
-            UDim2.fromOffset(left,8),UDim2.new(1,width,0,24),isSmall and 12 or 14,
-            Color3.fromRGB(246,249,255),Enum.Font.GothamBold)
+        local title=label(tile,"ItemName",name,
+            UDim2.new(0,2,0,iconSize+4),UDim2.new(1,-4,0,math.max(10,math.floor(cellSize*0.22))),
+            smallText,Color3.fromRGB(246,249,255),Enum.Font.GothamBold)
+        title.TextXAlignment=Enum.TextXAlignment.Center
         title.TextTruncate=Enum.TextTruncate.AtEnd
-        local detail=label(row,"ItemDetails",string.upper(rarity).."  •  BASE 1 in "..tostring(odds).."  •  "..moneyText(income).."/s each",
-            UDim2.fromOffset(left,34),UDim2.new(1,width,0,28),isSmall and 9 or 10,
-            rarityColor,Enum.Font.GothamSemibold)
-        detail.TextTruncate=Enum.TextTruncate.AtEnd
 
-        local choose=button(row,"SelectButton",selected and "SELECTED" or "SELECT",
-            UDim2.new(1,isSmall and -80 or -96,0.5,-15),
-            UDim2.fromOffset(isSmall and 72 or 88,30),
-            selected and Color3.fromRGB(39,147,100) or Color3.fromRGB(57,112,180))
-        choose.Activated:Connect(function() selectItem(item) end)
+        local count=label(tile,"ItemCount","x"..tostring(item.Value),
+            UDim2.new(0,2,1,-math.max(15,math.floor(cellSize*0.25))),
+            UDim2.new(1,-4,0,math.max(12,math.floor(cellSize*0.23))),
+            math.max(8,smallText),selected and Color3.fromRGB(133,255,185) or rarityColor,
+            Enum.Font.GothamBlack)
+        count.TextXAlignment=Enum.TextXAlignment.Center
+        count.TextTruncate=Enum.TextTruncate.AtEnd
+
+        tile.Activated:Connect(function()
+            selectItem(item)
+        end)
     end
 end
 
@@ -770,30 +793,75 @@ end
 for _,list in ipairs({bagList,sellList}) do
     if list:IsA("ScrollingFrame") then
         list.AutomaticCanvasSize=Enum.AutomaticSize.Y
-        list.CanvasSize=UDim2.new(0,0,0,0); list.ScrollBarThickness=5
-        local layout=list:FindFirstChildOfClass("UIListLayout")
-        if not layout then
-            layout=Instance.new("UIListLayout"); layout.SortOrder=Enum.SortOrder.LayoutOrder
-            layout.Padding=UDim.new(0,7); layout.Parent=list
+        list.CanvasSize=UDim2.new(0,0,0,0)
+        list.ScrollBarThickness=5
+        list.ClipsDescendants=true
+
+        if list==bagList then
+            -- Replace the old vertical Bag list layout with a fixed six-column grid.
+            local oldListLayout=list:FindFirstChildOfClass("UIListLayout")
+            if oldListLayout then oldListLayout:Destroy() end
+
+            bagGridLayout=list:FindFirstChildOfClass("UIGridLayout")
+            if not bagGridLayout then
+                bagGridLayout=Instance.new("UIGridLayout")
+                bagGridLayout.Name="BagSixColumnGrid"
+                bagGridLayout.Parent=list
+            end
+            bagGridLayout.FillDirection=Enum.FillDirection.Horizontal
+            bagGridLayout.FillDirectionMaxCells=6
+            bagGridLayout.SortOrder=Enum.SortOrder.LayoutOrder
+            bagGridLayout.HorizontalAlignment=Enum.HorizontalAlignment.Center
+            bagGridLayout.VerticalAlignment=Enum.VerticalAlignment.Top
+            bagGridLayout.CellPadding=UDim2.fromOffset(4,4)
+        else
+            local layout=list:FindFirstChildOfClass("UIListLayout")
+            if not layout then
+                layout=Instance.new("UIListLayout")
+                layout.SortOrder=Enum.SortOrder.LayoutOrder
+                layout.Padding=UDim.new(0,7)
+                layout.Parent=list
+            end
         end
     end
+end
+
+local function updateBagGridCellSize()
+    if not bagGridLayout or not bagList then return end
+    local width=bagList.AbsoluteSize.X
+    if width<=0 then return end
+
+    local gap=4
+    local usable=math.max(180,width-8-(gap*5))
+    local cell=math.floor(usable/6)
+    cell=math.clamp(cell,34,104)
+    bagGridLayout.CellSize=UDim2.fromOffset(cell,cell)
 end
 
 local function applyResponsive()
     local v=viewport()
     local w,h
-    if UserInputService.TouchEnabled or v.X<700 then w,h=0.94,0.82
-    else w,h=math.min(0.72,600/math.max(v.X,1)),math.min(0.78,560/math.max(v.Y,1)) end
+    if UserInputService.TouchEnabled or v.X<700 then
+        -- Keep the two mobile windows noticeably smaller than full screen.
+        w,h=0.88,0.72
+    else
+        w,h=math.min(0.72,600/math.max(v.X,1)),math.min(0.78,560/math.max(v.Y,1))
+    end
     for _,frame in ipairs({bagMain,sellMain}) do
         frame.AnchorPoint=Vector2.new(0.5,0.5)
         frame.Position=UDim2.fromScale(0.5,0.5)
         frame.Size=UDim2.new(w,0,h,0)
     end
+    task.defer(updateBagGridCellSize)
 end
 applyResponsive()
+bagList:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+    task.defer(updateBagGridCellSize)
+end)
 if Workspace.CurrentCamera then
     Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-        applyResponsive(); if rebuildInventory then rebuildInventory() end
+        applyResponsive()
+        if rebuildInventory then rebuildInventory() end
     end)
 end
 Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(applyResponsive)
