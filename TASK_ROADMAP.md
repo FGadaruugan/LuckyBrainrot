@@ -52,9 +52,25 @@ V1.0 is published. Keep the published V1 experience stable; build and test V2.0 
 | Level 7 | 1.5s → 1.0s | 40x → 50x | Faster Roll |
 | Level 8 | 1.0s → 0.8s | 50x → 80x | Maximum Roll Level |
 
+### Confirmed Roll odds — 58 Roll Brainrots
+
+The user confirmed these exact per-Brainrot odds and quantities. Each listed item has its own chance; the counts in each row sum to 58 Roll Brainrots.
+
+| Rarity | Quantity | Per-Brainrot odds |
+|---|---:|---|
+| Normal | 17 | 9 × 1/2; 4 × 1/3; 4 × 1/4 |
+| Rare | 13 | 5 × 1/8; 4 × 1/16; 3 × 1/20; 1 × 1/30 |
+| Legendary | 15 | 4 × 1/100; 4 × 1/150; 4 × 1/250; 3 × 1/500 |
+| Mythic | 6 | 1 × 1/1.5K; 1 × 1/3K; 1 × 1/6K; 1 × 1/20K; 1 × 1/50K; 1 × 1/100K |
+| Divine | 4 | 1 × 1/200K; 1 × 1/300K; 1 × 1/650K; 1 × 1/850K |
+| Secret | 3 | 1 × 1/1M; 1 × 1/2M; 1 × 1/10M |
+| **Roll total** | **58** | **58 individual Roll Brainrots** |
+
+The 2 King Brainrots are separate from this table and are **not obtainable through Roll**; each must have a separate hidden discovery method. Together, 58 Roll Brainrots + 2 King Brainrots = 60 new Brainrots.
+
 ### Remaining V2.0 planning
 - Define New Year event activities, event currency/rewards, event duration, and special discovery methods for Secret/King Brainrots before implementation.
-- Set exact Roll odds, names, values, and collection entries for all 60 new Brainrots.
+- Define the names, values, and collection entries for all 60 new Brainrots. The Roll odds are now specified below.
 - Review Garden progression and income balance against the new Brainrot values.
 - Add quests/achievements only if they fit the New Year event scope and timeline.
 - Preserve existing player profiles, Money, Inventory, Garden placement, Collection, and Daily Rewards data.
@@ -72,7 +88,7 @@ V1.0 is published. Keep the published V1 experience stable; build and test V2.0 
 - Keep major task names only; no fractional TASK numbering.
 - No V2.0 feature may wipe or silently reset V1 player data.
 - Trading remains out of scope unless the update finishes early and anti-duplication protections are designed.
-- Treat exact event dates, King discovery conditions, and Brainrot Roll odds (especially Secret odds) as **not yet specified**.
+- Treat exact event dates and King discovery conditions as **not yet specified**. The Roll odds listed above are confirmed planning values.
 
 ### V2.0 headline
 **NEW YEAR EVENT • 60 NEW BRAINROTS • 7 RARITIES • ROLL LEVEL 8 • AUTO ROLL**
