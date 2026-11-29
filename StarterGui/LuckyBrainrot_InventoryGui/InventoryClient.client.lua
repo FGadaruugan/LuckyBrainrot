@@ -169,7 +169,18 @@ local function renderBag(items)
     bagSubtitle.Text=string.format("%d TYPES  •  %d BRAINROTS OWNED",#items,copies)
 
     if #items==0 then
-        empty(bagList,"BagTile_Empty","YOUR BAG IS EMPTY")
+        local blank=Instance.new("TextLabel")
+        local cell=bagGridLayout and bagGridLayout.CellSize.X.Offset or 48
+        blank.Name="BagTile_Empty"
+        blank.Size=UDim2.fromOffset(cell,cell)
+        blank.BackgroundColor3=Color3.fromRGB(29,43,62)
+        blank.BorderSizePixel=0
+        blank.Text="EMPTY"
+        blank.TextColor3=Color3.fromRGB(174,191,211)
+        blank.TextSize=math.clamp(math.floor(cell*0.17),7,10)
+        blank.Font=Enum.Font.GothamBold
+        blank.Parent=bagList
+        corner(blank,9)
         return
     end
 
@@ -435,16 +446,22 @@ local function applyResponsive()
         frame.Position=UDim2.fromScale(0.5,0.5)
         frame.Size=UDim2.new(w,0,h,0)
     end
-    task.defer(updateBagGridCellSize)
+    task.defer(function()
+        updateBagGridCellSize()
+        -- Re-render after the grid has its real responsive cell size.
+        if rebuildInventory then rebuildInventory() end
+    end)
 end
 applyResponsive()
 bagList:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-    task.defer(updateBagGridCellSize)
+    task.defer(function()
+        updateBagGridCellSize()
+        if rebuildInventory then rebuildInventory() end
+    end)
 end)
 if Workspace.CurrentCamera then
     Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
         applyResponsive()
-        if rebuildInventory then rebuildInventory() end
     end)
 end
 Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(applyResponsive)
