@@ -21,18 +21,18 @@ Applies to the **main LuckyBrainrot game**, not the separate New Experience.
 - Bag item selection still calls the existing SelectBrainrot remote; Sell 1 / Sell All call the existing SellBrainrot RemoteFunction. SellMain keeps clear vertical sale rows with separate Sell 1 and Sell All actions.
 - The previous InventoryPanel is hidden, not deleted. The new BagMain and SellMain use the same BrainrotInventory data.
 - Existing gameplay services, sale validation, player data, and DataStore are not reset or replaced.
-- Old mobile/position controllers are disabled (not deleted) so they cannot override the new layout.
+- Retired TASK 17 and experimental HUD controllers are deleted by the TASK 19 installer so they cannot override or duplicate the new layout.
 - The previous Garden HUDContainer is hidden; its existing script is preserved.
 
 ## Cleanup
 - The old Garden Overview, Collection, and Daily Rewards toggle buttons are no longer created; the TASK 19 HUD buttons open their panels through BindableEvents.
-- Removed the retired TASK 17 `LuckyBrainrot_MobileUIController` and old `GardenHUDClient` scripts.
+- Removed retired LocalScripts: `LuckyBrainrot_MobileUIController`, `GardenHUDClient`, `LuckyBrainrot_MainUIClient`, `LuckyBrainrot_ResponsiveUIController`, `LuckyBrainrot_HUDContainerOnlyFix`, and `LuckyBrainrot_HUDContainer_BottomPosition`.
 - Removed the old `InventoryPanel`, `InventoryToggle`, and hidden `HUDContainer`; the new BagMain, SellMain, and StatsPanel replace them.
 - Kept active Garden Overview, Collection, Daily Rewards, Upgrade, Roll, economy, garden placement, and player-data systems.
 - The TASK 17 installer remains as historical setup documentation; do not rerun it after TASK 19.
 
 - Fixed Garden, Book, and Daily HUD actions to use `BindableEvent` requests; no LocalScript calls `GuiButton:Activate()`.
-- The old `LuckyBrainrot_MainUIClient` TASK 17 UI controller is disabled by the cleanup installer to prevent competing HUD layouts.
+- The cleanup installer removes only the retired duplicate HUD controllers; active panel/gameplay LocalScripts remain.
 
 ## Installation
 
