@@ -28,7 +28,7 @@ local AUTOSAVE_STAGGER = 1
 local SAVE_WAIT_TIMEOUT = 30
 local rng = Random.new()
 
-local UpgradeLuck = {1, 2, 5, 10}
+local UpgradeLuck = EconomyConfig.LuckLevels
 
 local Meta = {
     NoobiniPizzanini = {
