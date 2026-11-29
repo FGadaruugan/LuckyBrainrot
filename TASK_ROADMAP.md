@@ -25,6 +25,7 @@ This roadmap applies to the MAIN LuckyBrainrot game, not the separate New Experi
 V1.0 is published. Keep the published V1 experience stable; build and test V2.0 in Studio before publishing the update to the main game.
 
 ### Confirmed V2.0 content
+- Current V2.0 Brainrot name roster and Book organization are documented in [`V2_BRAINROT_BOOK.md`](V2_BRAINROT_BOOK.md). It lists all 60 proposed names by rarity and specifies version-first, rarity-second Book grouping; keep V1.0 entries intact.
 - New Year limited-time event.
 - Add **60 new Brainrots** with this rarity distribution:
   - **17 Normal**
