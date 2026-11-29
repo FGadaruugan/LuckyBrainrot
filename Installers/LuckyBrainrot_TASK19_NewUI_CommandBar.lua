@@ -988,6 +988,43 @@ local function bindExistingToggle(spec)
         return false
     end
 
+    -- BAG uses its own BagMain -> SellMain screens.
+    -- Do not call TextButton:Activate(); toggle visibility directly instead.
+    if spec.Button == "BagButton" then
+        local bagMain = findDescendant(toggleGui, "BagMain")
+        local sellMain = findDescendant(toggleGui, "SellMain")
+        if not bagMain or not bagMain:IsA("GuiObject")
+            or not sellMain or not sellMain:IsA("GuiObject") then
+            return false
+        end
+
+        bindings[spec.Button] = {
+            BagMain = bagMain,
+            SellMain = sellMain
+        }
+        toggle.Visible = false
+
+        if not button:GetAttribute("Task19ActionBound") then
+            button.Activated:Connect(function()
+                local target = bindings[spec.Button]
+                if not target or not target.BagMain.Parent or not target.SellMain.Parent then
+                    return
+                end
+
+                if target.BagMain.Visible or target.SellMain.Visible then
+                    target.BagMain.Visible = false
+                    target.SellMain.Visible = false
+                else
+                    target.BagMain.Visible = true
+                    target.SellMain.Visible = false
+                end
+            end)
+            button:SetAttribute("Task19ActionBound", true)
+        end
+
+        return true
+    end
+
     bindings[spec.Button] = toggle
     toggle.Visible = false
 
