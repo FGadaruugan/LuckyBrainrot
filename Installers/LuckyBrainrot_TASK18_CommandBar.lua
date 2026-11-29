@@ -110,7 +110,7 @@ local function buildPatchedSource(object, patches)
             -- The current Studio script may use another cooldown name or define
             -- the cooldown inline. Only update a clearly identified declaration.
             local updated, count = source:gsub(
-                "local%s+ROLL_COOLDOWN%s*=%s*[^\\r\\n]*",
+                "local%s+ROLL_COOLDOWN%s*=%s*[^\r\n]*",
                 newText,
                 1
             )
