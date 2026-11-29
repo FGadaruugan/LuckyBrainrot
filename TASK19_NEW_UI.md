@@ -25,6 +25,7 @@ Applies to the **main LuckyBrainrot game**, not the separate New Experience.
 - The previous Garden HUDContainer is hidden; its existing script is preserved.
 
 ## Cleanup
+- The old Garden Overview, Collection, and Daily Rewards toggle buttons are no longer created; the TASK 19 HUD buttons open their panels through BindableEvents.
 - Removed the retired TASK 17 `LuckyBrainrot_MobileUIController` and old `GardenHUDClient` scripts.
 - Removed the old `InventoryPanel`, `InventoryToggle`, and hidden `HUDContainer`; the new BagMain, SellMain, and StatsPanel replace them.
 - Kept active Garden Overview, Collection, Daily Rewards, Upgrade, Roll, economy, garden placement, and player-data systems.
