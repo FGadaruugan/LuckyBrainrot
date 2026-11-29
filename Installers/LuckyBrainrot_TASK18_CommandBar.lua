@@ -107,17 +107,21 @@ local function buildPatchedSource(object, patches)
             -- Already patched; safe to run the installer again.
         elseif label == "sync server roll cooldown"
             or label == "sync client roll cooldown" then
-            -- Accept an existing cooldown value even if it is not exactly 5.
+            -- The current Studio script may use another cooldown name or define
+            -- the cooldown inline. Only update a clearly identified declaration.
             local updated, count = source:gsub(
-                "local ROLL_COOLDOWN%s*=%s*.-\n",
-                newText .. "\n",
+                "local%s+ROLL_COOLDOWN%s*=%s*[^\\r\\n]*",
+                newText,
                 1
             )
-            if count ~= 1 then
-                error("TASK 18 could not locate ROLL_COOLDOWN in " .. object:GetFullName())
+
+            if count == 1 then
+                source = updated
+                changed += 1
+            else
+                warn("[TASK 18] Cooldown declaration not found in "
+                    .. object:GetFullName() .. "; preserving the existing cooldown.")
             end
-            source = updated
-            changed += 1
         elseif label == "rebalance upgrade costs" then
             -- Upgrade values may already have been edited independently.
             local updated, upgradeCount = source:gsub(
