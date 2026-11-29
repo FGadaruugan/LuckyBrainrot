@@ -100,7 +100,6 @@ local function buildPatchedSource(object, patches)
         local hits = countLiteral(source, oldText)
 
         if hits == 1 then
-            source = source:gsub(function() return "" end, "") -- no-op; keep Source as literal text
             local first, last = source:find(oldText, 1, true)
             source = source:sub(1, first - 1) .. newText .. source:sub(last + 1)
             changed += 1
