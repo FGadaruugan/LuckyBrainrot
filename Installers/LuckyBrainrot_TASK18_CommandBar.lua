@@ -107,38 +107,50 @@ local function buildPatchedSource(object, patches)
             -- Already patched; safe to run the installer again.
         elseif label == "sync server roll cooldown"
             or label == "sync client roll cooldown" then
-            -- The current Studio script may use another cooldown name or define
-            -- the cooldown inline. Only update a clearly identified declaration.
-            local updated, count = source:gsub(
-                "local%s+ROLL_COOLDOWN%s*=%s*[^\r\n]*",
-                newText,
-                1
-            )
+            -- Studio copies may use different names; preserve existing cooldown if absent.
+            local variableName = label == "sync server roll cooldown"
+                and "ROLL_COOLDOWN" or "COOLDOWN"
+            local pattern = "local%s+" .. variableName .. "%s*=%s*[^\\r\\n]*"
+            local updated, count = source:gsub(pattern, newText, 1)
 
             if count == 1 then
                 source = updated
                 changed += 1
             else
-                warn("[TASK 18] Cooldown declaration not found in "
-                    .. object:GetFullName() .. "; preserving the existing cooldown.")
+                warn("[TASK 18] " .. variableName .. " declaration not found in "
+                    .. object:GetFullName() .. "; preserving existing cooldown.")
+            end
+        elseif label == "use shared saved Luck levels" then
+            local updated, count = source:gsub(
+                "local%s+UpgradeLuck%s*=%s*[^\\r\\n]*",
+                "local UpgradeLuck = EconomyConfig.LuckLevels",
+                1
+            )
+            if count == 1 then
+                source = updated
+                changed += 1
+            else
+                warn("[TASK 18] UpgradeLuck declaration not found in "
+                    .. object:GetFullName() .. "; preserving existing Luck data mapping.")
             end
         elseif label == "rebalance upgrade costs" then
-            -- Upgrade values may already have been edited independently.
+            -- Update whichever upgrade declarations exist in the Studio copy.
             local updated, upgradeCount = source:gsub(
-                "local UpgradeCosts%s*=%s*.-\n",
-                "local UpgradeCosts = EconomyConfig.UpgradeCosts\n",
+                "local%s+UpgradeCosts%s*=%s*[^\\r\\n]*",
+                "local UpgradeCosts = EconomyConfig.UpgradeCosts",
                 1
             )
             local updatedAgain, luckCount = updated:gsub(
-                "local LuckLevels%s*=%s*.-\n",
-                "local LuckLevels = EconomyConfig.LuckLevels\n",
+                "local%s+LuckLevels%s*=%s*[^\\r\\n]*",
+                "local LuckLevels = EconomyConfig.LuckLevels",
                 1
             )
-            if upgradeCount ~= 1 or luckCount ~= 1 then
-                error("TASK 18 could not locate UpgradeCosts/LuckLevels in " .. object:GetFullName())
-            end
             source = updatedAgain
-            changed += 2
+            changed += upgradeCount + luckCount
+            if upgradeCount == 0 or luckCount == 0 then
+                warn("[TASK 18] UpgradeCosts or LuckLevels declaration not found in "
+                    .. object:GetFullName() .. "; preserving unmatched existing values.")
+            end
         else
             error("TASK 18 patch check failed for " .. object:GetFullName()
                 .. " [" .. label .. "], matches=" .. tostring(hits))
