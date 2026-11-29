@@ -141,17 +141,47 @@ createStatCard("MoneyCard", "MONEY", 1)
 createStatCard("IncomeCard", "INCOME", 2)
 createStatCard("SlotsCard", "GARDEN SLOTS", 3)
 
-local luckLabel = findOrCreate(hudRoot, "LuckLabel", "TextLabel")
-luckLabel.BackgroundColor3 = Color3.fromRGB(32, 51, 71)
-luckLabel.BackgroundTransparency = 0
-luckLabel.BorderSizePixel = 0
+-- Some existing projects already have a LuckLabel with a different GuiObject class.
+-- Preserve that object; use it as the visual container and add a TextLabel inside when needed.
+local luckRoot = hudRoot:FindFirstChild("LuckLabel")
+if luckRoot then
+    assert(luckRoot:IsA("GuiObject"),
+        luckRoot:GetFullName() .. " must be a GuiObject")
+else
+    luckRoot = Instance.new("TextLabel")
+    luckRoot.Name = "LuckLabel"
+    luckRoot.Parent = hudRoot
+end
+
+local luckLabel
+if luckRoot:IsA("TextLabel") or luckRoot:IsA("TextButton") then
+    luckLabel = luckRoot
+else
+    luckLabel = luckRoot:FindFirstChild("Task19Text")
+    if luckLabel then
+        assert(luckLabel:IsA("TextLabel"),
+            luckLabel:GetFullName() .. " must be a TextLabel")
+    else
+        luckLabel = Instance.new("TextLabel")
+        luckLabel.Name = "Task19Text"
+        luckLabel.Parent = luckRoot
+    end
+    luckLabel.BackgroundTransparency = 1
+    luckLabel.Position = UDim2.fromScale(0, 0)
+    luckLabel.Size = UDim2.fromScale(1, 1)
+    luckLabel.ZIndex = luckRoot.ZIndex + 1
+end
+
+luckRoot.BackgroundColor3 = Color3.fromRGB(32, 51, 71)
+luckRoot.BackgroundTransparency = 0
+luckRoot.BorderSizePixel = 0
 luckLabel.Text = "🍀  LUCK  1x"
 luckLabel.TextColor3 = Color3.fromRGB(245, 249, 255)
 luckLabel.Font = Enum.Font.GothamBlack
 luckLabel.TextSize = 14
 luckLabel.TextXAlignment = Enum.TextXAlignment.Center
-luckLabel.ZIndex = 20
-styleCorners(luckLabel, 10, Color3.fromRGB(113, 193, 145))
+luckLabel.ZIndex = math.max(luckRoot.ZIndex, 20)
+styleCorners(luckRoot, 10, Color3.fromRGB(113, 193, 145))
 
 local function ensureActionButton(name, text, color, strokeColor)
     local button = findDescendant(mainGui, name)
@@ -268,7 +298,11 @@ if not hudRoot then
 end
 
 local statsPanel = hudRoot:WaitForChild("StatsPanel", 10)
-local luckLabel = hudRoot:WaitForChild("LuckLabel", 10)
+local luckRoot = hudRoot:WaitForChild("LuckLabel", 10)
+local luckLabel = luckRoot
+if luckRoot and not (luckRoot:IsA("TextLabel") or luckRoot:IsA("TextButton")) then
+    luckLabel = luckRoot:FindFirstChild("Task19Text")
+end
 local rollGui = playerGui:WaitForChild("LuckyBrainrot_RollGui", 20)
 local rollContainer = rollGui and rollGui:WaitForChild("RollContainer", 10)
 
@@ -531,12 +565,16 @@ local function applyLayout()
         statsPanel.ZIndex = 10
     end
 
+    if luckRoot then
+        luckRoot.AnchorPoint = Vector2.new(1, 0)
+        luckRoot.Position = UDim2.new(1, -xMargin, 0, luckTop)
+        luckRoot.Size = UDim2.fromOffset(luckWidth, luckHeight)
+        luckRoot.ZIndex = 20
+    end
     if luckLabel then
-        luckLabel.AnchorPoint = Vector2.new(1, 0)
-        luckLabel.Position = UDim2.new(1, -xMargin, 0, luckTop)
-        luckLabel.Size = UDim2.fromOffset(luckWidth, luckHeight)
+        luckLabel.Size = UDim2.fromScale(1, 1)
         luckLabel.TextSize = textSize + 2
-        luckLabel.ZIndex = 20
+        luckLabel.ZIndex = 21
     end
 
     if rollContainer then
