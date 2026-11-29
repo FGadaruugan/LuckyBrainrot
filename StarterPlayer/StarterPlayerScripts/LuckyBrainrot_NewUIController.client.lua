@@ -241,6 +241,7 @@ local function applyLayout()
         statsTitleSize, statsValueSize = 8, 12
         luckWidth, luckHeight, luckTop = 164, 44, 16
         rollWidth, rollHeight, rollBottom = 270, 90, 16
+    end
 
     for _, spec in ipairs(buttonSpecs) do
         local button = hudRoot:FindFirstChild(spec.Button)
