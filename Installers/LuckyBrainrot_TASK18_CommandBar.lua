@@ -215,6 +215,16 @@ local targets = {
                 "local unitSellPrice = SellValues[item.Name] or math.max(1, math.floor(income * 5))",
                 "local unitSellPrice = SellValues[item.Name] or math.max(1, math.floor(income * EconomyConfig.SellMultiplier))",
                 "sync fallback inventory sale multiplier"
+            },
+            {
+                '        sellAll.Text = compact and "SELL ALL" or ("SELL ALL  " .. formatMoney(unitSellPrice * item.Value))',
+                '        sellAll.Text = "SELL ALL"',
+                "remove inaccurate inventory-only sell estimate"
+            },
+            {
+                '                    sellAll.Text = compact and "SELL ALL" or ("SELL ALL  " .. formatMoney(unitSellPrice * item.Value))',
+                '                    sellAll.Text = "SELL ALL"',
+                "keep sell all reset label consistent"
             }
         }
     },
