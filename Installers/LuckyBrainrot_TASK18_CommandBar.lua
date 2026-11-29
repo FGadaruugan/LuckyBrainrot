@@ -109,8 +109,8 @@ local function buildPatchedSource(object, patches)
             or label == "sync client roll cooldown" then
             -- Accept an existing cooldown value even if it is not exactly 5.
             local updated, count = source:gsub(
-                "local ROLL_COOLDOWN%s*=%s*[^\\r\\n]+",
-                newText,
+                "local ROLL_COOLDOWN%s*=%s*.-\n",
+                newText .. "\n",
                 1
             )
             if count ~= 1 then
@@ -121,13 +121,13 @@ local function buildPatchedSource(object, patches)
         elseif label == "rebalance upgrade costs" then
             -- Upgrade values may already have been edited independently.
             local updated, upgradeCount = source:gsub(
-                "local UpgradeCosts%s*=%s*[^\\r\\n]+",
-                "local UpgradeCosts = EconomyConfig.UpgradeCosts",
+                "local UpgradeCosts%s*=%s*.-\n",
+                "local UpgradeCosts = EconomyConfig.UpgradeCosts\n",
                 1
             )
             local updatedAgain, luckCount = updated:gsub(
-                "local LuckLevels%s*=%s*[^\\r\\n]+",
-                "local LuckLevels = EconomyConfig.LuckLevels",
+                "local LuckLevels%s*=%s*.-\n",
+                "local LuckLevels = EconomyConfig.LuckLevels\n",
                 1
             )
             if upgradeCount ~= 1 or luckCount ~= 1 then
