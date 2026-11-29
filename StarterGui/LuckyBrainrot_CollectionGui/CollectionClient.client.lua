@@ -7,6 +7,9 @@ local player = Players.LocalPlayer
 local remotes = ReplicatedStorage:WaitForChild("LuckyBrainrotRemotes")
 local CollectionRemote = remotes:WaitForChild("GetCollectionData")
 
+local oldToggle = gui:FindFirstChild("CollectionToggle")
+if oldToggle then oldToggle:Destroy() end
+
 local gui = script.Parent
 local openRequest = gui:FindFirstChild("Task19OpenRequest")
 if not openRequest then
@@ -56,26 +59,6 @@ local function addCorner(parent, radius)
     })
 end
 
-local toggle = make("TextButton", gui, {
-    Name = "CollectionToggle",
-    AnchorPoint = Vector2.new(1, 0),
-    Position = UDim2.new(1, -18, 0, 205),
-    Size = UDim2.fromOffset(148, 42),
-    BackgroundColor3 = Color3.fromRGB(48, 95, 155),
-    BorderSizePixel = 0,
-    Text = "📖 COLLECTION",
-    TextColor3 = Color3.fromRGB(255, 255, 255),
-    TextSize = 14,
-    Font = Enum.Font.GothamBold,
-    AutoButtonColor = true,
-    ZIndex = 20
-})
-addCorner(toggle, 10)
-make("UIStroke", toggle, {
-    Color = Color3.fromRGB(125, 185, 255),
-    Thickness = 1.5,
-    Transparency = 0.1
-})
 
 local panel = make("Frame", gui, {
     Name = "CollectionPanel",
@@ -350,7 +333,6 @@ local function toggleCollectionPanel()
     end
 end
 
-toggle.Activated:Connect(toggleCollectionPanel)
 openRequest.Event:Connect(toggleCollectionPanel)
 
 player:GetAttributeChangedSignal("DataLoaded"):Connect(function()
