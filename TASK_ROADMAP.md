@@ -26,9 +26,18 @@ V1.0 is published. Keep the published V1 experience stable; build and test V2.0 
 
 ### Confirmed V2.0 content
 - New Year limited-time event.
-- Add **60 new Brainrots** total:
-  - **58 regular Brainrots** available through Roll.
-  - **2 Secret Brainrots** as hidden discoveries; they are not shown as ordinary Roll entries.
+- Add **60 new Brainrots** with this rarity distribution:
+  - **17 Normal**
+  - **13 Rare**
+  - **15 Legendary**
+  - **6 Mythic**
+  - **4 Divine**
+  - **3 Secret**
+  - **2 King**
+- The rarity counts sum to 60.
+- The **3 Secret** and **2 King** Brainrots are excluded from the normal Roll list and discovered through hidden/special methods.
+- Therefore **55 of the 60 new Brainrots** are in the normal Roll pool; 5 are special hidden discoveries.
+- Current V1 roster count noted by user: **3 Normal, 4 Rare, 1 Legendary** (8 existing Brainrots). If retained, the roster after adding the 60 new ones will be 68 total.
 - Roll progression expands to **Level 8**.
 - **Auto Roll unlocks at Level 4**.
 
@@ -43,8 +52,8 @@ V1.0 is published. Keep the published V1 experience stable; build and test V2.0 
 | Level 8 | 1.0s → 0.8s | 50x → 80x | Maximum Roll Level |
 
 ### Remaining V2.0 planning
-- Define New Year event activities, event currency/rewards, and event duration before implementation.
-- Set rarity, exact Roll odds, names, values, and collection entries for all 60 Brainrots.
+- Define New Year event activities, event currency/rewards, event duration, and special discovery methods for Secret/King Brainrots before implementation.
+- Set exact Roll odds, names, values, and collection entries for all 60 new Brainrots.
 - Review Garden progression and income balance against the new Brainrot values.
 - Add quests/achievements only if they fit the New Year event scope and timeline.
 - Preserve existing player profiles, Money, Inventory, Garden placement, Collection, and Daily Rewards data.
@@ -52,7 +61,7 @@ V1.0 is published. Keep the published V1 experience stable; build and test V2.0 
 ### Release sequence
 1. Verify TASK 22 Admin and V1 save/load stability.
 2. Implement and test Roll Level 4–8 and Auto Roll.
-3. Add 58 regular Brainrots and 2 Secret Brainrots.
+3. Add 55 normal Roll Brainrots and 5 special hidden Brainrots.
 4. Build the New Year event content and UI.
 5. Test mobile/PC, progression, economy exploits, and save migration.
 6. Prepare trailer/release notes and publish V2.0 only after Studio testing passes.
@@ -62,7 +71,7 @@ V1.0 is published. Keep the published V1 experience stable; build and test V2.0 
 - Keep major task names only; no fractional TASK numbering.
 - No V2.0 feature may wipe or silently reset V1 player data.
 - Trading remains out of scope unless the update finishes early and anti-duplication protections are designed.
-- Treat the exact event dates, Secret Brainrot unlock conditions, and Brainrot Roll odds as **not yet specified**.
+- Treat exact event dates, special discovery conditions, and Brainrot Roll odds as **not yet specified**.
 
 ### V2.0 headline
-**NEW YEAR EVENT • 60 NEW BRAINROTS • ROLL LEVEL 8 • AUTO ROLL**
+**NEW YEAR EVENT • 60 NEW BRAINROTS • 7 RARITIES • ROLL LEVEL 8 • AUTO ROLL**
