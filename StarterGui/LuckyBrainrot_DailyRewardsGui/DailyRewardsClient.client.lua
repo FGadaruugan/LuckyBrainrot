@@ -48,22 +48,6 @@ for _, name in ipairs({"DailyRewardsToggle", "DailyRewardsPanel"}) do
     if old then old:Destroy() end
 end
 
-local toggle = make("TextButton", gui, {
-    Name = "DailyRewardsToggle",
-    AnchorPoint = Vector2.new(1, 0),
-    Position = UDim2.new(1, -18, 0, 260),
-    Size = UDim2.fromOffset(148, 42),
-    BackgroundColor3 = Color3.fromRGB(190, 117, 42),
-    BorderSizePixel = 0,
-    Text = "🎁 DAILY REWARDS",
-    TextColor3 = Color3.new(1, 1, 1),
-    TextSize = 13,
-    Font = Enum.Font.GothamBold,
-    AutoButtonColor = true,
-    ZIndex = 30
-})
-round(toggle, 10)
-outline(toggle, Color3.fromRGB(255, 205, 115), 1.5)
 
 local panel = make("Frame", gui, {
     Name = "DailyRewardsPanel",
@@ -312,7 +296,6 @@ local function toggleDailyPanel()
     if panel.Visible then refresh() end
 end
 
-toggle.Activated:Connect(toggleDailyPanel)
 openRequest.Event:Connect(toggleDailyPanel)
 close.Activated:Connect(function() panel.Visible = false end)
 
