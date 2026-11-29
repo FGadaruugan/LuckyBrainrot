@@ -199,7 +199,7 @@ local targets = {
         }
     },
     {
-        Object = findRequired(inventoryGui, "InventoryClient.client.lua", "LocalScript"),
+        Object = findRequired(inventoryGui, "InventoryClient", "LocalScript"),
         Patches = {
             {
                 'local RS = game:GetService("ReplicatedStorage")\n',
@@ -230,7 +230,7 @@ local targets = {
         }
     },
     {
-        Object = findRequired(rollGui, "RollClient.client.lua", "LocalScript"),
+        Object = findRequired(rollGui, "RollClient", "LocalScript"),
         Patches = {
             {
                 'local RS = game:GetService("ReplicatedStorage")\n',
