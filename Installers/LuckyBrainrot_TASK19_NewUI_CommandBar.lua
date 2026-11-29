@@ -278,6 +278,1160 @@ for _, guiName in ipairs({
 end
 
 
+-- TASK 19: BindableEvent requests route HUD buttons into the existing panel refresh handlers.
+local gardenOverviewSource = [==[
+local Players = game:GetService("Players")
+
+local player = Players.LocalPlayer
+local screenGui = script.Parent
+
+local openRequest = screenGui:FindFirstChild("Task19OpenRequest")
+if not openRequest then
+    openRequest = Instance.new("BindableEvent")
+    openRequest.Name = "Task19OpenRequest"
+    openRequest.Parent = screenGui
+end
+
+local oldPanel = screenGui:FindFirstChild("GardenOverviewPanel")
+if oldPanel then
+    oldPanel:Destroy()
+end
+
+local oldToggle = screenGui:FindFirstChild("GardenOverviewToggle")
+if oldToggle then
+    oldToggle:Destroy()
+end
+
+local function addCorner(parent, radius)
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, radius)
+    corner.Parent = parent
+    return corner
+end
+
+local function addStroke(parent, color, thickness, transparency)
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = color
+    stroke.Thickness = thickness or 1
+    stroke.Transparency = transparency or 0
+    stroke.Parent = parent
+    return stroke
+end
+
+local function makeLabel(parent, name, text, position, size, textSize, color, font)
+    local label = Instance.new("TextLabel")
+    label.Name = name
+    label.Position = position
+    label.Size = size
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = color or Color3.fromRGB(240, 244, 250)
+    label.TextSize = textSize or 14
+    label.Font = font or Enum.Font.Gotham
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.TextYAlignment = Enum.TextYAlignment.Center
+    label.TextWrapped = true
+    label.Parent = parent
+    return label
+end
+
+local toggle = Instance.new("TextButton")
+toggle.Name = "GardenOverviewToggle"
+toggle.AnchorPoint = Vector2.new(1, 0)
+toggle.Position = UDim2.new(1, -18, 0, 96)
+toggle.Size = UDim2.fromOffset(148, 42)
+toggle.BackgroundColor3 = Color3.fromRGB(38, 132, 103)
+toggle.BorderSizePixel = 0
+toggle.Text = "MY GARDEN"
+toggle.TextColor3 = Color3.new(1, 1, 1)
+toggle.TextSize = 14
+toggle.Font = Enum.Font.GothamBold
+toggle.AutoButtonColor = true
+toggle.ZIndex = 20
+toggle.Parent = screenGui
+addCorner(toggle, 10)
+addStroke(toggle, Color3.fromRGB(105, 235, 180), 1.5, 0.15)
+
+local panel = Instance.new("Frame")
+panel.Name = "GardenOverviewPanel"
+panel.AnchorPoint = Vector2.new(0.5, 0.5)
+panel.Position = UDim2.fromScale(0.5, 0.5)
+panel.Size = UDim2.fromScale(0.82, 0.72)
+panel.BackgroundColor3 = Color3.fromRGB(25, 36, 53)
+panel.BorderSizePixel = 0
+panel.Visible = false
+panel.ZIndex = 30
+panel.Parent = screenGui
+addCorner(panel, 16)
+addStroke(panel, Color3.fromRGB(78, 183, 145), 2, 0.1)
+
+local sizeConstraint = Instance.new("UISizeConstraint")
+sizeConstraint.MinSize = Vector2.new(300, 350)
+sizeConstraint.MaxSize = Vector2.new(640, 560)
+sizeConstraint.Parent = panel
+
+local title = makeLabel(
+    panel,
+    "Title",
+    "MY GARDEN",
+    UDim2.fromOffset(20, 12),
+    UDim2.new(1, -90, 0, 32),
+    21,
+    Color3.fromRGB(255, 255, 255),
+    Enum.Font.GothamBlack
+)
+title.ZIndex = 31
+
+local closeButton = Instance.new("TextButton")
+closeButton.Name = "CloseButton"
+closeButton.AnchorPoint = Vector2.new(1, 0)
+closeButton.Position = UDim2.new(1, -14, 0, 12)
+closeButton.Size = UDim2.fromOffset(34, 32)
+closeButton.BackgroundColor3 = Color3.fromRGB(65, 78, 98)
+closeButton.BorderSizePixel = 0
+closeButton.Text = "X"
+closeButton.TextColor3 = Color3.new(1, 1, 1)
+closeButton.TextSize = 15
+closeButton.Font = Enum.Font.GothamBold
+closeButton.ZIndex = 32
+closeButton.Parent = panel
+addCorner(closeButton, 8)
+
+local summary = makeLabel(
+    panel,
+    "Summary",
+    "Loading your Garden...",
+    UDim2.fromOffset(20, 50),
+    UDim2.new(1, -40, 0, 28),
+    13,
+    Color3.fromRGB(133, 235, 185),
+    Enum.Font.GothamBold
+)
+summary.ZIndex = 31
+
+local slotList = Instance.new("ScrollingFrame")
+slotList.Name = "SlotList"
+slotList.Position = UDim2.fromOffset(14, 88)
+slotList.Size = UDim2.new(1, -28, 1, -104)
+slotList.BackgroundColor3 = Color3.fromRGB(18, 27, 42)
+slotList.BackgroundTransparency = 0.15
+slotList.BorderSizePixel = 0
+slotList.ScrollBarThickness = 6
+slotList.ScrollingDirection = Enum.ScrollingDirection.Y
+slotList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+slotList.CanvasSize = UDim2.new(0, 0, 0, 0)
+slotList.ZIndex = 31
+slotList.Parent = panel
+addCorner(slotList, 10)
+
+local listPadding = Instance.new("UIPadding")
+listPadding.PaddingTop = UDim.new(0, 10)
+listPadding.PaddingBottom = UDim.new(0, 10)
+listPadding.PaddingLeft = UDim.new(0, 10)
+listPadding.PaddingRight = UDim.new(0, 10)
+listPadding.Parent = slotList
+
+local grid = Instance.new("UIGridLayout")
+grid.CellSize = UDim2.new(0.5, -7, 0, 82)
+grid.CellPadding = UDim2.fromOffset(8, 8)
+grid.SortOrder = Enum.SortOrder.LayoutOrder
+grid.FillDirectionMaxCells = 2
+grid.Parent = slotList
+
+local RarityColors = {
+    Common = Color3.fromRGB(170, 180, 195),
+    Uncommon = Color3.fromRGB(95, 205, 130),
+    Rare = Color3.fromRGB(85, 165, 255),
+    Epic = Color3.fromRGB(175, 105, 255),
+    Legendary = Color3.fromRGB(255, 180, 70),
+    Mythic = Color3.fromRGB(255, 95, 145),
+    Secret = Color3.fromRGB(225, 90, 240),
+    Celestial = Color3.fromRGB(255, 220, 90)
+}
+
+local function formatMoney(value)
+    value = tonumber(value) or 0
+
+    if value >= 1e9 then
+        return string.format("$%.2fB", value / 1e9)
+    elseif value >= 1e6 then
+        return string.format("$%.2fM", value / 1e6)
+    elseif value >= 1e3 then
+        return string.format("$%.2fK", value / 1e3)
+    end
+
+    return "$" .. string.format("%.0f", value)
+end
+
+local function findMyGarden()
+    local root = workspace:FindFirstChild("LuckyBrainrot")
+    local gardens = root and root:FindFirstChild("Gardens")
+
+    if not gardens then
+        return nil
+    end
+
+    local gardenName = player:GetAttribute("GardenName")
+    if type(gardenName) ~= "string" then
+        return nil
+    end
+
+    local garden = gardens:FindFirstChild(gardenName)
+
+    if garden and garden:GetAttribute("OwnerUserId") == player.UserId then
+        return garden
+    end
+
+    return nil
+end
+
+local currentGarden = nil
+local slotCards = {}
+local lastSignature = ""
+
+local function getSlots(garden)
+    local slots = {}
+
+    if not garden then
+        return slots
+    end
+
+    for _, child in ipairs(garden:GetChildren()) do
+        if child:IsA("BasePart") and child.Name:match("^Slot%d+$") then
+            table.insert(slots, child)
+        end
+    end
+
+    table.sort(slots, function(a, b)
+        local aNumber = tonumber(a.Name:match("%d+")) or 0
+        local bNumber = tonumber(b.Name:match("%d+")) or 0
+        return aNumber < bNumber
+    end)
+
+    return slots
+end
+
+local function createSlotCard(slot, index)
+    local card = Instance.new("Frame")
+    card.Name = "SlotCard_" .. slot.Name
+    card.LayoutOrder = index
+    card.BackgroundColor3 = Color3.fromRGB(43, 57, 78)
+    card.BorderSizePixel = 0
+    card.ZIndex = 32
+    card.Parent = slotList
+    addCorner(card, 9)
+
+    local stroke = addStroke(card, Color3.fromRGB(105, 125, 150), 1.2, 0.3)
+
+    local slotTitle = makeLabel(
+        card,
+        "SlotTitle",
+        "SLOT " .. string.format("%02d", index),
+        UDim2.fromOffset(10, 4),
+        UDim2.new(1, -20, 0, 18),
+        10,
+        Color3.fromRGB(175, 190, 210),
+        Enum.Font.GothamBold
+    )
+    slotTitle.ZIndex = 33
+
+    local brainrotName = makeLabel(
+        card,
+        "BrainrotName",
+        "EMPTY SLOT",
+        UDim2.fromOffset(10, 23),
+        UDim2.new(1, -20, 0, 26),
+        13,
+        Color3.fromRGB(240, 244, 250),
+        Enum.Font.GothamBold
+    )
+    brainrotName.ZIndex = 33
+
+    local income = makeLabel(
+        card,
+        "Income",
+        "Ready to place",
+        UDim2.fromOffset(10, 51),
+        UDim2.new(1, -20, 0, 20),
+        11,
+        Color3.fromRGB(155, 220, 185),
+        Enum.Font.Gotham
+    )
+    income.ZIndex = 33
+
+    return {
+        Root = card,
+        Name = brainrotName,
+        Income = income,
+        Stroke = stroke
+    }
+end
+
+local function rebuildSlotCards(garden)
+    for _, child in ipairs(slotList:GetChildren()) do
+        if child:IsA("Frame") and child.Name:match("^SlotCard_") then
+            child:Destroy()
+        end
+    end
+
+    table.clear(slotCards)
+
+    local slots = getSlots(garden)
+    for index, slot in ipairs(slots) do
+        slotCards[slot] = createSlotCard(slot, index)
+    end
+
+    currentGarden = garden
+    local names = {}
+    for _, slot in ipairs(slots) do
+        table.insert(names, slot.Name)
+    end
+    lastSignature = table.concat(names, "|")
+end
+
+local function updateGarden()
+    local garden = findMyGarden()
+    local slots = getSlots(garden)
+
+    local names = {}
+    for _, slot in ipairs(slots) do
+        table.insert(names, slot.Name)
+    end
+    local signature = table.concat(names, "|")
+
+    if garden ~= currentGarden or signature ~= lastSignature then
+        rebuildSlotCards(garden)
+    end
+
+    if not garden then
+        summary.Text = "Garden not assigned yet"
+        summary.TextColor3 = Color3.fromRGB(255, 185, 115)
+        return
+    end
+
+    local occupied = 0
+    local totalIncome = 0
+
+    for _, slot in ipairs(slots) do
+        local card = slotCards[slot]
+        local isOccupied = slot:GetAttribute("Occupied") == true
+
+        if isOccupied then
+            occupied += 1
+
+            local name = slot:GetAttribute("BrainrotName") or "Brainrot"
+            local rate = tonumber(slot:GetAttribute("MoneyPerSecond")) or 0
+            local rarity = slot:GetAttribute("Rarity") or "Common"
+
+            totalIncome += rate
+
+            if card then
+                card.Name.Text = name
+                card.Name.TextColor3 = Color3.fromRGB(255, 255, 255)
+                card.Income.Text = "+" .. formatMoney(rate) .. "/s"
+                card.Income.TextColor3 = Color3.fromRGB(145, 245, 180)
+                card.Root.BackgroundColor3 = Color3.fromRGB(38, 70, 65)
+                card.Stroke.Color = RarityColors[rarity] or Color3.fromRGB(100, 210, 160)
+                card.Stroke.Transparency = 0.1
+            end
+        else
+            if card then
+                card.Name.Text = "EMPTY SLOT"
+                card.Name.TextColor3 = Color3.fromRGB(200, 210, 225)
+                card.Income.Text = "Ready to place"
+                card.Income.TextColor3 = Color3.fromRGB(160, 175, 195)
+                card.Root.BackgroundColor3 = Color3.fromRGB(43, 57, 78)
+                card.Stroke.Color = Color3.fromRGB(105, 125, 150)
+                card.Stroke.Transparency = 0.3
+            end
+        end
+    end
+
+    summary.Text = string.format(
+        "%d / %d SLOTS OCCUPIED    •    +%s /s",
+        occupied,
+        #slots,
+        formatMoney(totalIncome)
+    )
+    summary.TextColor3 = Color3.fromRGB(133, 235, 185)
+end
+
+local function toggleGardenPanel()
+    panel.Visible = not panel.Visible
+    if panel.Visible then
+        updateGarden()
+    end
+end
+
+toggle.Activated:Connect(toggleGardenPanel)
+openRequest.Event:Connect(toggleGardenPanel)
+
+closeButton.Activated:Connect(function()
+    panel.Visible = false
+end)
+
+player:GetAttributeChangedSignal("GardenName"):Connect(updateGarden)
+
+task.spawn(function()
+    while screenGui.Parent do
+        updateGarden()
+        task.wait(0.5)
+    end
+end)
+
+print("[LUCKY BRAINROT] GARDEN OVERVIEW UI READY")
+]==]
+local collectionClientSource = [==[
+-- LUCKY BRAINROT TASK 13: COLLECTION BOOK UI
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer
+local remotes = ReplicatedStorage:WaitForChild("LuckyBrainrotRemotes")
+local CollectionRemote = remotes:WaitForChild("GetCollectionData")
+
+local gui = script.Parent
+local openRequest = gui:FindFirstChild("Task19OpenRequest")
+if not openRequest then
+    openRequest = Instance.new("BindableEvent")
+    openRequest.Name = "Task19OpenRequest"
+    openRequest.Parent = gui
+end
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 45
+
+local rarityColors = {
+    Common = Color3.fromRGB(170, 180, 195),
+    Uncommon = Color3.fromRGB(95, 205, 130),
+    Rare = Color3.fromRGB(85, 165, 255),
+    Epic = Color3.fromRGB(175, 105, 255),
+    Legendary = Color3.fromRGB(255, 180, 70),
+    Mythic = Color3.fromRGB(255, 95, 145),
+    Secret = Color3.fromRGB(225, 90, 240),
+    Celestial = Color3.fromRGB(255, 220, 90)
+}
+
+local function formatMoney(value)
+    value = tonumber(value) or 0
+    if value >= 1e9 then
+        return string.format("$%.2fB", value / 1e9)
+    elseif value >= 1e6 then
+        return string.format("$%.2fM", value / 1e6)
+    elseif value >= 1e3 then
+        return string.format("$%.2fK", value / 1e3)
+    end
+    return "$" .. string.format("%.0f", value)
+end
+
+local function make(className, parent, properties)
+    local object = Instance.new(className)
+    for key, value in pairs(properties or {}) do
+        object[key] = value
+    end
+    object.Parent = parent
+    return object
+end
+
+local function addCorner(parent, radius)
+    make("UICorner", parent, {
+        CornerRadius = UDim.new(0, radius or 10)
+    })
+end
+
+local toggle = make("TextButton", gui, {
+    Name = "CollectionToggle",
+    AnchorPoint = Vector2.new(1, 0),
+    Position = UDim2.new(1, -18, 0, 205),
+    Size = UDim2.fromOffset(148, 42),
+    BackgroundColor3 = Color3.fromRGB(48, 95, 155),
+    BorderSizePixel = 0,
+    Text = "📖 COLLECTION",
+    TextColor3 = Color3.fromRGB(255, 255, 255),
+    TextSize = 14,
+    Font = Enum.Font.GothamBold,
+    AutoButtonColor = true,
+    ZIndex = 20
+})
+addCorner(toggle, 10)
+make("UIStroke", toggle, {
+    Color = Color3.fromRGB(125, 185, 255),
+    Thickness = 1.5,
+    Transparency = 0.1
+})
+
+local panel = make("Frame", gui, {
+    Name = "CollectionPanel",
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.fromScale(0.5, 0.52),
+    Size = UDim2.new(0.84, 0, 0.78, 0),
+    BackgroundColor3 = Color3.fromRGB(24, 34, 50),
+    BorderSizePixel = 0,
+    Visible = false,
+    ZIndex = 10
+})
+addCorner(panel, 16)
+make("UISizeConstraint", panel, {
+    MinSize = Vector2.new(300, 320),
+    MaxSize = Vector2.new(690, 560)
+})
+make("UIStroke", panel, {
+    Color = Color3.fromRGB(90, 135, 195),
+    Thickness = 2,
+    Transparency = 0.12
+})
+
+local header = make("Frame", panel, {
+    Name = "Header",
+    Position = UDim2.fromOffset(12, 10),
+    Size = UDim2.new(1, -24, 0, 82),
+    BackgroundColor3 = Color3.fromRGB(34, 49, 70),
+    BorderSizePixel = 0,
+    ZIndex = 11
+})
+addCorner(header, 11)
+
+make("TextLabel", header, {
+    Name = "Title",
+    Position = UDim2.fromOffset(14, 7),
+    Size = UDim2.new(1, -70, 0, 27),
+    BackgroundTransparency = 1,
+    Text = "BRAINROT COLLECTION",
+    TextColor3 = Color3.fromRGB(245, 248, 255),
+    TextSize = 19,
+    Font = Enum.Font.GothamBlack,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 12
+})
+
+local progress = make("TextLabel", header, {
+    Name = "Progress",
+    Position = UDim2.fromOffset(14, 39),
+    Size = UDim2.new(0.55, -14, 0, 25),
+    BackgroundTransparency = 1,
+    Text = "COLLECTED: --/8",
+    TextColor3 = Color3.fromRGB(120, 225, 165),
+    TextSize = 13,
+    Font = Enum.Font.GothamBold,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 12
+})
+
+local best = make("TextLabel", header, {
+    Name = "BestRarity",
+    AnchorPoint = Vector2.new(1, 0),
+    Position = UDim2.new(1, -48, 0, 41),
+    Size = UDim2.new(0.42, 0, 0, 22),
+    BackgroundTransparency = 1,
+    Text = "BEST: NONE",
+    TextColor3 = Color3.fromRGB(220, 225, 240),
+    TextSize = 11,
+    Font = Enum.Font.GothamBold,
+    TextXAlignment = Enum.TextXAlignment.Right,
+    ZIndex = 12
+})
+
+local close = make("TextButton", header, {
+    Name = "Close",
+    AnchorPoint = Vector2.new(1, 0),
+    Position = UDim2.new(1, -7, 0, 7),
+    Size = UDim2.fromOffset(32, 30),
+    BackgroundColor3 = Color3.fromRGB(175, 75, 75),
+    BorderSizePixel = 0,
+    Text = "X",
+    TextColor3 = Color3.new(1, 1, 1),
+    TextSize = 14,
+    Font = Enum.Font.GothamBlack,
+    ZIndex = 13
+})
+addCorner(close, 8)
+
+local status = make("TextLabel", panel, {
+    Name = "Status",
+    Position = UDim2.new(0, 14, 0, 100),
+    Size = UDim2.new(1, -28, 0, 22),
+    BackgroundTransparency = 1,
+    Text = "Loading collection...",
+    TextColor3 = Color3.fromRGB(190, 205, 225),
+    TextSize = 12,
+    Font = Enum.Font.Gotham,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 11
+})
+
+local list = make("ScrollingFrame", panel, {
+    Name = "CollectionList",
+    Position = UDim2.new(0, 12, 0, 128),
+    Size = UDim2.new(1, -24, 1, -140),
+    BackgroundColor3 = Color3.fromRGB(18, 27, 41),
+    BorderSizePixel = 0,
+    ScrollBarThickness = 6,
+    CanvasSize = UDim2.new(0, 0, 0, 0),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    ZIndex = 11
+})
+addCorner(list, 10)
+make("UIPadding", list, {
+    PaddingTop = UDim.new(0, 8),
+    PaddingBottom = UDim.new(0, 8),
+    PaddingLeft = UDim.new(0, 8),
+    PaddingRight = UDim.new(0, 8)
+})
+
+local grid = make("UIGridLayout", list, {
+    SortOrder = Enum.SortOrder.LayoutOrder,
+    CellPadding = UDim2.fromOffset(8, 8),
+    CellSize = UDim2.new(0.5, -6, 0, 116)
+})
+
+local function clearCards()
+    for _, child in ipairs(list:GetChildren()) do
+        if child:IsA("Frame") and child.Name:match("^CollectionCard_") then
+            child:Destroy()
+        end
+    end
+end
+
+local function makeCard(item, index)
+    local unlocked = item.Unlocked == true
+    local rarityColor = rarityColors[item.Rarity] or rarityColors.Common
+
+    local card = make("Frame", list, {
+        Name = "CollectionCard_" .. tostring(item.Id),
+        LayoutOrder = index,
+        BackgroundColor3 = unlocked
+            and Color3.fromRGB(38, 58, 77)
+            or Color3.fromRGB(34, 39, 49),
+        BorderSizePixel = 0,
+        ZIndex = 12
+    })
+    addCorner(card, 10)
+
+    make("UIStroke", card, {
+        Color = unlocked and rarityColor or Color3.fromRGB(85, 95, 110),
+        Thickness = unlocked and 1.5 or 1,
+        Transparency = unlocked and 0.18 or 0.55
+    })
+
+    local icon = make("TextLabel", card, {
+        Name = "Icon",
+        Position = UDim2.fromOffset(9, 7),
+        Size = UDim2.fromOffset(38, 38),
+        BackgroundColor3 = unlocked
+            and Color3.fromRGB(55, 75, 95)
+            or Color3.fromRGB(49, 52, 60),
+        BorderSizePixel = 0,
+        Text = unlocked and tostring(item.Emoji) or "🔒",
+        TextColor3 = Color3.fromRGB(255, 255, 255),
+        TextSize = 22,
+        Font = Enum.Font.GothamBold,
+        ZIndex = 13
+    })
+    addCorner(icon, 8)
+
+    make("TextLabel", card, {
+        Name = "Name",
+        Position = UDim2.fromOffset(54, 7),
+        Size = UDim2.new(1, -62, 0, 36),
+        BackgroundTransparency = 1,
+        Text = unlocked and tostring(item.Name) or "???",
+        TextColor3 = unlocked and Color3.fromRGB(245, 248, 255)
+            or Color3.fromRGB(145, 153, 165),
+        TextSize = 12,
+        Font = Enum.Font.GothamBold,
+        TextWrapped = true,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 13
+    })
+
+    local rarityText = unlocked and string.upper(tostring(item.Rarity)) or "NOT DISCOVERED"
+    make("TextLabel", card, {
+        Name = "Rarity",
+        Position = UDim2.new(0, 10, 0, 50),
+        Size = UDim2.new(1, -20, 0, 18),
+        BackgroundTransparency = 1,
+        Text = rarityText,
+        TextColor3 = unlocked and rarityColor or Color3.fromRGB(145, 153, 165),
+        TextSize = 10,
+        Font = Enum.Font.GothamBlack,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 13
+    })
+
+    local details
+    if unlocked then
+        details = string.format(
+            "1 in %s  •  %s/s  •  Owned: %d",
+            tostring(item.Odds),
+            formatMoney(item.MoneyPerSecond),
+            tonumber(item.Owned) or 0
+        )
+    else
+        details = "Roll to discover this Brainrot"
+    end
+
+    make("TextLabel", card, {
+        Name = "Details",
+        Position = UDim2.new(0, 10, 0, 72),
+        Size = UDim2.new(1, -20, 0, 34),
+        BackgroundTransparency = 1,
+        Text = details,
+        TextColor3 = Color3.fromRGB(205, 215, 230),
+        TextSize = 10,
+        Font = Enum.Font.Gotham,
+        TextWrapped = true,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        ZIndex = 13
+    })
+end
+
+local busy = false
+local function refresh()
+    if busy then return end
+    busy = true
+    status.Text = "Loading collection..."
+
+    local ok, response = pcall(function()
+        return CollectionRemote:InvokeServer()
+    end)
+
+    busy = false
+
+    if not ok or type(response) ~= "table" then
+        status.Text = "Could not load collection. Try again."
+        status.TextColor3 = Color3.fromRGB(255, 135, 125)
+        return
+    end
+
+    if response.Ready ~= true then
+        status.Text = tostring(response.Message or "Collection is not ready.")
+        status.TextColor3 = Color3.fromRGB(255, 205, 125)
+        return
+    end
+
+    clearCards()
+    local items = response.Items or {}
+
+    for index, item in ipairs(items) do
+        makeCard(item, index)
+    end
+
+    progress.Text = string.format(
+        "COLLECTED: %d/%d",
+        tonumber(response.Unlocked) or 0,
+        tonumber(response.Total) or 8
+    )
+    best.Text = "BEST: " .. string.upper(tostring(response.BestRarity or "NONE"))
+    status.Text = "Discover all 8 Brainrots!"
+    status.TextColor3 = Color3.fromRGB(190, 205, 225)
+end
+
+local function toggleCollectionPanel()
+    panel.Visible = not panel.Visible
+    if panel.Visible then
+        refresh()
+    end
+end
+
+toggle.Activated:Connect(toggleCollectionPanel)
+openRequest.Event:Connect(toggleCollectionPanel)
+
+player:GetAttributeChangedSignal("DataLoaded"):Connect(function()
+    if panel.Visible and player:GetAttribute("DataLoaded") == true then
+        task.delay(0.2, refresh)
+    end
+end)
+
+close.Activated:Connect(function()
+    panel.Visible = false
+end)
+
+for _, id in ipairs({
+    "NoobiniPizzanini",
+    "LiriliLarila",
+    "BrrBrrPatapim",
+    "TralaleroTralala",
+    "BombardiroCrocodilo",
+    "CappuccinoAssassino",
+    "TungTungTungSahur",
+    "TrippiTroppi"
+}) do
+    player:GetAttributeChangedSignal("Collection_" .. id):Connect(function()
+        if panel.Visible then
+            task.delay(0.5, refresh)
+        end
+    end)
+end
+
+task.defer(refresh)
+
+print("[LUCKY BRAINROT] COLLECTION BOOK UI TASK 13 READY")
+]==]
+local dailyRewardsClientSource = [==[
+-- LUCKY BRAINROT TASK 16: DAILY REWARDS UI
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local player = Players.LocalPlayer
+local gui = script.Parent
+local openRequest = gui:FindFirstChild("Task19OpenRequest")
+if not openRequest then
+    openRequest = Instance.new("BindableEvent")
+    openRequest.Name = "Task19OpenRequest"
+    openRequest.Parent = gui
+end
+local remotes = ReplicatedStorage:WaitForChild("LuckyBrainrotRemotes")
+local GetDailyRewards = remotes:WaitForChild("GetDailyRewards")
+local ClaimDailyReward = remotes:WaitForChild("ClaimDailyReward")
+
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 46
+
+local C = {
+    Panel = Color3.fromRGB(24, 35, 52),
+    Header = Color3.fromRGB(36, 53, 75),
+    Card = Color3.fromRGB(34, 49, 70),
+    Done = Color3.fromRGB(31, 83, 66),
+    Next = Color3.fromRGB(104, 76, 35),
+    Text = Color3.fromRGB(245, 248, 255),
+    Muted = Color3.fromRGB(185, 199, 218),
+    Green = Color3.fromRGB(73, 190, 128),
+    Orange = Color3.fromRGB(235, 157, 66),
+    Red = Color3.fromRGB(184, 75, 75)
+}
+
+local function make(className, parent, props)
+    local obj = Instance.new(className)
+    for key, value in pairs(props or {}) do obj[key] = value end
+    obj.Parent = parent
+    return obj
+end
+local function round(parent, radius)
+    make("UICorner", parent, {CornerRadius = UDim.new(0, radius or 10)})
+end
+local function outline(parent, color, thickness)
+    make("UIStroke", parent, {Color = color, Thickness = thickness or 1, Transparency = 0.18})
+end
+
+for _, name in ipairs({"DailyRewardsToggle", "DailyRewardsPanel"}) do
+    local old = gui:FindFirstChild(name)
+    if old then old:Destroy() end
+end
+
+local toggle = make("TextButton", gui, {
+    Name = "DailyRewardsToggle",
+    AnchorPoint = Vector2.new(1, 0),
+    Position = UDim2.new(1, -18, 0, 260),
+    Size = UDim2.fromOffset(148, 42),
+    BackgroundColor3 = Color3.fromRGB(190, 117, 42),
+    BorderSizePixel = 0,
+    Text = "🎁 DAILY REWARDS",
+    TextColor3 = Color3.new(1, 1, 1),
+    TextSize = 13,
+    Font = Enum.Font.GothamBold,
+    AutoButtonColor = true,
+    ZIndex = 30
+})
+round(toggle, 10)
+outline(toggle, Color3.fromRGB(255, 205, 115), 1.5)
+
+local panel = make("Frame", gui, {
+    Name = "DailyRewardsPanel",
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.fromScale(0.5, 0.5),
+    Size = UDim2.fromScale(0.84, 0.82),
+    BackgroundColor3 = C.Panel,
+    BorderSizePixel = 0,
+    Visible = false,
+    ZIndex = 40
+})
+round(panel, 16)
+outline(panel, Color3.fromRGB(205, 145, 75), 2)
+make("UISizeConstraint", panel, {MinSize = Vector2.new(320, 430), MaxSize = Vector2.new(700, 650)})
+
+local header = make("Frame", panel, {
+    Position = UDim2.fromOffset(12, 12),
+    Size = UDim2.new(1, -24, 0, 72),
+    BackgroundColor3 = C.Header,
+    BorderSizePixel = 0,
+    ZIndex = 41
+})
+round(header, 11)
+make("TextLabel", header, {
+    Position = UDim2.fromOffset(14, 8),
+    Size = UDim2.new(1, -65, 0, 29),
+    BackgroundTransparency = 1,
+    Text = "DAILY REWARDS",
+    TextColor3 = C.Text,
+    TextSize = 21,
+    Font = Enum.Font.GothamBlack,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 42
+})
+make("TextLabel", header, {
+    Position = UDim2.fromOffset(14, 39),
+    Size = UDim2.new(1, -65, 0, 22),
+    BackgroundTransparency = 1,
+    Text = "COME BACK EVERY DAY FOR REWARDS",
+    TextColor3 = C.Muted,
+    TextSize = 11,
+    Font = Enum.Font.GothamBold,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 42
+})
+
+local close = make("TextButton", header, {
+    Name = "Close",
+    AnchorPoint = Vector2.new(1, 0),
+    Position = UDim2.new(1, -7, 0, 8),
+    Size = UDim2.fromOffset(34, 32),
+    BackgroundColor3 = C.Red,
+    BorderSizePixel = 0,
+    Text = "X",
+    TextColor3 = Color3.new(1, 1, 1),
+    TextSize = 15,
+    Font = Enum.Font.GothamBlack,
+    ZIndex = 43
+})
+round(close, 8)
+
+local streak = make("TextLabel", panel, {
+    Name = "Streak",
+    Position = UDim2.new(0, 16, 0, 92),
+    Size = UDim2.new(1, -32, 0, 24),
+    BackgroundTransparency = 1,
+    Text = "STREAK: 0/7  •  TOTAL CLAIMS: 0",
+    TextColor3 = Color3.fromRGB(135, 230, 175),
+    TextSize = 13,
+    Font = Enum.Font.GothamBold,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 41
+})
+local status = make("TextLabel", panel, {
+    Name = "Status",
+    Position = UDim2.new(0, 16, 0, 116),
+    Size = UDim2.new(1, -32, 0, 22),
+    BackgroundTransparency = 1,
+    Text = "Loading daily rewards...",
+    TextColor3 = C.Muted,
+    TextSize = 12,
+    Font = Enum.Font.Gotham,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ZIndex = 41
+})
+
+local list = make("ScrollingFrame", panel, {
+    Name = "RewardList",
+    Position = UDim2.new(0, 12, 0, 145),
+    Size = UDim2.new(1, -24, 1, -225),
+    BackgroundColor3 = Color3.fromRGB(17, 26, 40),
+    BorderSizePixel = 0,
+    ScrollBarThickness = 6,
+    ScrollingDirection = Enum.ScrollingDirection.Y,
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    CanvasSize = UDim2.new(0, 0, 0, 0),
+    ZIndex = 41
+})
+round(list, 10)
+make("UIPadding", list, {
+    PaddingTop = UDim.new(0, 9),
+    PaddingBottom = UDim.new(0, 9),
+    PaddingLeft = UDim.new(0, 9),
+    PaddingRight = UDim.new(0, 9)
+})
+make("UIGridLayout", list, {
+    CellSize = UDim2.new(0.5, -6, 0, 82),
+    CellPadding = UDim2.fromOffset(8, 8),
+    SortOrder = Enum.SortOrder.LayoutOrder,
+    FillDirectionMaxCells = 2
+})
+
+local claim = make("TextButton", panel, {
+    Name = "ClaimButton",
+    Position = UDim2.new(0, 14, 1, -64),
+    Size = UDim2.new(1, -28, 0, 48),
+    BackgroundColor3 = C.Green,
+    BorderSizePixel = 0,
+    Text = "CLAIM REWARD",
+    TextColor3 = Color3.new(1, 1, 1),
+    TextSize = 16,
+    Font = Enum.Font.GothamBlack,
+    AutoButtonColor = true,
+    ZIndex = 42
+})
+round(claim, 10)
+outline(claim, Color3.fromRGB(145, 255, 190), 1.5)
+
+local busy = false
+local current = nil
+
+local function renderCards(result)
+    for _, child in ipairs(list:GetChildren()) do
+        if child:IsA("Frame") then child:Destroy() end
+    end
+    for _, reward in ipairs(result.Rewards or {}) do
+        local done = reward.Completed == true
+        local nextUp = reward.IsNext == true
+        local card = make("Frame", list, {
+            Name = "Day" .. tostring(reward.Day),
+            BackgroundColor3 = done and C.Done or (nextUp and C.Next or C.Card),
+            BorderSizePixel = 0,
+            LayoutOrder = reward.Day,
+            ZIndex = 42
+        })
+        round(card, 9)
+        outline(card, done and C.Green or (nextUp and C.Orange or Color3.fromRGB(83, 106, 135)), nextUp and 1.8 or 1)
+        make("TextLabel", card, {
+            Position = UDim2.fromOffset(8, 6),
+            Size = UDim2.fromOffset(35, 27),
+            BackgroundTransparency = 1,
+            Text = reward.Emoji or "🎁",
+            TextSize = 22,
+            Font = Enum.Font.GothamBold,
+            ZIndex = 43
+        })
+        make("TextLabel", card, {
+            Position = UDim2.fromOffset(45, 7),
+            Size = UDim2.new(1, -53, 0, 19),
+            BackgroundTransparency = 1,
+            Text = "DAY " .. tostring(reward.Day) .. (done and "  ✓" or (nextUp and "  • NEXT" or "")),
+            TextColor3 = done and Color3.fromRGB(145, 245, 185) or (nextUp and Color3.fromRGB(255, 210, 125) or C.Muted),
+            TextSize = 11,
+            Font = Enum.Font.GothamBlack,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            ZIndex = 43
+        })
+        make("TextLabel", card, {
+            Position = UDim2.fromOffset(45, 27),
+            Size = UDim2.new(1, -52, 0, 23),
+            BackgroundTransparency = 1,
+            Text = tostring(reward.Title or "Reward"),
+            TextColor3 = C.Text,
+            TextSize = 12,
+            Font = Enum.Font.GothamBold,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            ZIndex = 43
+        })
+        make("TextLabel", card, {
+            Position = UDim2.fromOffset(45, 51),
+            Size = UDim2.new(1, -52, 0, 19),
+            BackgroundTransparency = 1,
+            Text = tostring(reward.Description or ""),
+            TextColor3 = C.Muted,
+            TextSize = 10,
+            Font = Enum.Font.Gotham,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            ZIndex = 43
+        })
+    end
+end
+
+local function render(result)
+    current = result
+    streak.Text = string.format("STREAK: %d/7  •  TOTAL CLAIMS: %d",
+        tonumber(result.Streak) or 0, tonumber(result.TotalClaims) or 0)
+
+    if result.ClaimedToday then
+        status.Text = "TODAY'S REWARD CLAIMED. COME BACK TOMORROW!"
+        status.TextColor3 = C.Green
+        claim.Text = "ALREADY CLAIMED TODAY"
+        claim.BackgroundColor3 = Color3.fromRGB(75, 94, 112)
+        claim.Active = false
+        claim.AutoButtonColor = false
+    elseif result.CanClaim then
+        status.Text = "YOUR DAY " .. tostring(result.NextRewardDay) .. " REWARD IS READY!"
+        status.TextColor3 = C.Orange
+        claim.Text = "CLAIM DAY " .. tostring(result.NextRewardDay)
+        claim.BackgroundColor3 = C.Green
+        claim.Active = true
+        claim.AutoButtonColor = true
+    else
+        status.Text = tostring(result.Message or "Unavailable.")
+        status.TextColor3 = C.Muted
+        claim.Text = "UNAVAILABLE"
+        claim.Active = false
+        claim.AutoButtonColor = false
+    end
+    renderCards(result)
+end
+
+local function refresh()
+    current = nil
+    status.Text = "Loading daily rewards..."
+    local ok, result = pcall(function() return GetDailyRewards:InvokeServer() end)
+    if not ok or type(result) ~= "table" then
+        status.Text = "Could not load rewards. Try again."
+        status.TextColor3 = Color3.fromRGB(255, 135, 125)
+        claim.Active = false
+        return
+    end
+    if result.Ready ~= true then
+        status.Text = tostring(result.Message or "Data is loading...")
+        status.TextColor3 = C.Muted
+        claim.Active = false
+        claim.Text = "PLEASE WAIT"
+        return
+    end
+    render(result)
+end
+
+local function toggleDailyPanel()
+    panel.Visible = not panel.Visible
+    if panel.Visible then refresh() end
+end
+
+toggle.Activated:Connect(toggleDailyPanel)
+openRequest.Event:Connect(toggleDailyPanel)
+close.Activated:Connect(function() panel.Visible = false end)
+
+claim.Activated:Connect(function()
+    if busy or not current or not current.CanClaim then return end
+    busy = true
+    claim.Active = false
+    claim.Text = "CLAIMING..."
+    local ok, result = pcall(function() return ClaimDailyReward:InvokeServer() end)
+    if ok and type(result) == "table" then
+        status.Text = tostring(result.Message or "Reward updated.")
+        status.TextColor3 = result.Success and C.Green or Color3.fromRGB(255, 155, 130)
+    else
+        status.Text = "SERVER ERROR. PLEASE TRY AGAIN."
+        status.TextColor3 = Color3.fromRGB(255, 130, 120)
+    end
+    refresh()
+    busy = false
+end)
+
+player:GetAttributeChangedSignal("DataLoaded"):Connect(function()
+    if panel.Visible then refresh() end
+end)
+
+print("[LUCKY BRAINROT] DAILY REWARDS UI TASK 16 READY")
+]==]
+
+local function task19UpdateLocalScript(guiName, scriptName, source)
+    local parentGui = StarterGui:FindFirstChild(guiName)
+    assert(parentGui and parentGui:IsA("ScreenGui"), "Missing StarterGui." .. guiName)
+    local localScript = parentGui:FindFirstChild(scriptName)
+    assert(localScript and localScript:IsA("LocalScript"), "Missing " .. guiName .. "." .. scriptName)
+    localScript.Source = source
+    localScript.Disabled = false
+
+    local request = parentGui:FindFirstChild("Task19OpenRequest")
+    if not request then
+        request = Instance.new("BindableEvent")
+        request.Name = "Task19OpenRequest"
+        request.Parent = parentGui
+    end
+    assert(request:IsA("BindableEvent"), guiName .. ".Task19OpenRequest must be a BindableEvent")
+end
+
+task19UpdateLocalScript("LuckyBrainrot_GardenHUD", "GardenOverviewClient", gardenOverviewSource)
+task19UpdateLocalScript("LuckyBrainrot_CollectionGui", "CollectionClient", collectionClientSource)
+task19UpdateLocalScript("LuckyBrainrot_DailyRewardsGui", "DailyRewardsClient", dailyRewardsClientSource)
+
 -- TASK 19: New BagMain -> SellMain UI. Existing inventory and sale logic are preserved.
 local inventoryGui = StarterGui:FindFirstChild("LuckyBrainrot_InventoryGui")
 assert(inventoryGui and inventoryGui:IsA("ScreenGui"), "Missing StarterGui.LuckyBrainrot_InventoryGui")
@@ -1051,6 +2205,7 @@ local buttonSpecs = {
         Button = "GardenButton",
         Gui = "LuckyBrainrot_GardenHUD",
         Toggle = "GardenOverviewToggle",
+        OpenEvent = "Task19OpenRequest",
         Text = "🌱  GARDEN",
         Color = C.Green
     },
@@ -1058,6 +2213,7 @@ local buttonSpecs = {
         Button = "BookButton",
         Gui = "LuckyBrainrot_CollectionGui",
         Toggle = "CollectionToggle",
+        OpenEvent = "Task19OpenRequest",
         Text = "📖  BOOK",
         Color = C.Purple
     },
@@ -1071,6 +2227,7 @@ local buttonSpecs = {
         Button = "DailyButton",
         Gui = "LuckyBrainrot_DailyRewardsGui",
         Toggle = "DailyRewardsToggle",
+        OpenEvent = "Task19OpenRequest",
         Text = "🎁  DAILY",
         Color = C.Orange
     }
@@ -1121,19 +2278,34 @@ local function bindExistingToggle(spec)
         return true
     end
 
-    local toggle = findDescendant(toggleGui, spec.Toggle)
-    if not toggle or not toggle:IsA("GuiButton") then
+    -- Garden / Book / Daily panel scripts own their refresh logic.
+    -- Request them through a BindableEvent instead of calling TextButton:Activate().
+    local requestName = spec.OpenEvent
+    if type(requestName) ~= "string" then
         return false
     end
 
-    bindings[spec.Button] = toggle
-    toggle.Visible = false
+    local request = toggleGui:FindFirstChild(requestName)
+    if not request then
+        request = Instance.new("BindableEvent")
+        request.Name = requestName
+        request.Parent = toggleGui
+    end
+    if not request:IsA("BindableEvent") then
+        return false
+    end
 
+    local legacyToggle = findDescendant(toggleGui, spec.Toggle)
+    if legacyToggle and legacyToggle:IsA("GuiButton") then
+        legacyToggle.Visible = false
+    end
+
+    bindings[spec.Button] = request
     if not button:GetAttribute("Task19ActionBound") then
         button.Activated:Connect(function()
             local target = bindings[spec.Button]
             if target and target.Parent then
-                target:Activate()
+                target:Fire()
             end
         end)
         button:SetAttribute("Task19ActionBound", true)
@@ -1505,6 +2677,7 @@ print("========================================")
 print("[LUCKY BRAINROT] TASK 19 NEW UI INSTALLED")
 print("Main UI: LuckyBrainrot_MainUI / HUDRoot")
 print("Reused: Garden, Book, Daily, Upgrade and Roll gameplay systems")
+print("Panel actions: Garden/Book/Daily use BindableEvent requests; no GuiButton:Activate()")
 print("Bag flow: BagButton -> BagMain -> SELL -> SellMain")
 print("Bag selection and Sell 1 / Sell All use existing remotes")
 print("Added: responsive StatsPanel, LuckLabel, BagMain and SellMain")
