@@ -9,7 +9,7 @@ This roadmap applies to the MAIN LuckyBrainrot game, not the separate New Experi
 | 17 | Mobile UI Optimization | Previous task |
 | 18 | Economy & Game Balance | Installed successfully in Roblox Studio; user confirmed proceeding |
 | 19 | New UI | Complete. User confirmed the UI and legacy LocalScript cleanup installer work in Studio. Garden/Book/Daily actions use BindableEvents; active gameplay clients are preserved. |
-| 22 | Deferred Systems & Release Work | Next. Admin System uses exactly two roles: Super Admin and Small Admin. Super Admin has full access; Small Admin has limited moderation access and cannot grant/change admin roles. Then complete full testing, bug fixes, final polish, and release. |
+| 22 | Deferred Systems & Release Work | In progress. Initial Admin System added: Super Admin UserId 8464145260; Small Admin list empty and read-only by default. Includes player profile lookup, Money, Speed, Jump, Ban, Unban, and Kick. Studio install/test still pending; then complete full testing, bug fixes, final polish, and release. |
 
 ## Important project rules
 - Continue with the MAIN LuckyBrainrot game.
