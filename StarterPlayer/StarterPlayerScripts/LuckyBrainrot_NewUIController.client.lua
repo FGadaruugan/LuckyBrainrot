@@ -132,17 +132,13 @@ end
 local buttonSpecs = {
     {
         Button = "GardenButton",
-        Gui = "LuckyBrainrot_GardenHUD",
-        Toggle = "GardenOverviewToggle",
-        OpenEvent = "Task19OpenRequest",
+        Gui = "LuckyBrainrot_GardenHUD",        OpenEvent = "Task19OpenRequest",
         Text = "🌱  GARDEN",
         Color = C.Green
     },
     {
         Button = "BookButton",
-        Gui = "LuckyBrainrot_CollectionGui",
-        Toggle = "CollectionToggle",
-        OpenEvent = "Task19OpenRequest",
+        Gui = "LuckyBrainrot_CollectionGui",        OpenEvent = "Task19OpenRequest",
         Text = "📖  BOOK",
         Color = C.Purple
     },
@@ -154,9 +150,7 @@ local buttonSpecs = {
     },
     {
         Button = "DailyButton",
-        Gui = "LuckyBrainrot_DailyRewardsGui",
-        Toggle = "DailyRewardsToggle",
-        OpenEvent = "Task19OpenRequest",
+        Gui = "LuckyBrainrot_DailyRewardsGui",        OpenEvent = "Task19OpenRequest",
         Text = "🎁  DAILY",
         Color = C.Orange
     }
@@ -164,7 +158,7 @@ local buttonSpecs = {
 
 local bindings = {}
 
-local function bindExistingToggle(spec)
+local function bindTask19Action(spec)
     local toggleGui = findGui(spec.Gui)
     local button = hudRoot:FindFirstChild(spec.Button)
 
@@ -222,11 +216,6 @@ local function bindExistingToggle(spec)
     end
     if not request:IsA("BindableEvent") then
         return false
-    end
-
-    local legacyToggle = findDescendant(toggleGui, spec.Toggle)
-    if legacyToggle and legacyToggle:IsA("GuiButton") then
-        legacyToggle.Visible = false
     end
 
     bindings[spec.Button] = request
@@ -517,20 +506,20 @@ local function applyModalVisibility()
     end
 end
 
--- Wait for the existing GUI LocalScripts to create their toggles.
+-- Wait for the panel scripts to create their TASK 19 open-request events.
 for _, spec in ipairs(buttonSpecs) do
     local deadline = os.clock() + 25
     local connected = false
 
     repeat
-        connected = bindExistingToggle(spec)
+        connected = bindTask19Action(spec)
         if not connected then
             task.wait(0.25)
         end
     until connected or os.clock() >= deadline
 
     if not connected then
-        warn("[TASK 19] Existing toggle not found:", spec.Gui, spec.Toggle)
+        warn("[TASK 19] Could not bind TASK 19 action:", spec.Gui, spec.Button)
     end
 end
 
