@@ -20,34 +20,49 @@ This roadmap applies to the MAIN LuckyBrainrot game, not the separate New Experi
 - Keep major task names only; do not split tasks into numbered subtasks unless requested.
 
 
-## V2.0 BIG UPDATE — Proposed Plan
+## V2.0 BIG UPDATE — NEW YEAR EVENT
 
 V1.0 is published. Keep the published V1 experience stable; build and test V2.0 in Studio before publishing the update to the main game.
 
-### V2.0 goals
-- Add a meaningful new progression loop beyond rolling and collecting.
-- Expand Brainrot content and Garden progression.
-- Give players repeatable goals between Daily Rewards.
-- Improve mobile usability and clarity without replacing working systems unnecessarily.
+### Confirmed V2.0 content
+- New Year limited-time event.
+- Add **60 new Brainrots** total:
+  - **58 regular Brainrots** available through Roll.
+  - **2 Secret Brainrots** as hidden discoveries; they are not shown as ordinary Roll entries.
+- Roll progression expands to **Level 8**.
+- **Auto Roll unlocks at Level 4**.
+
+### Roll Level progression
+| Roll Level | Roll interval | Multiplier | Unlock / change |
+|---|---|---|---|
+| Levels 1–3 | Existing values | Existing values | Keep current progression |
+| Level 4 | 2.0s → 1.5s | 10x → 20x | Unlock Auto Roll |
+| Level 5 | 1.5s | 20x → 30x | Multiplier increase |
+| Level 6 | 1.5s | 30x → 40x | Multiplier increase |
+| Level 7 | 1.5s → 1.0s | 40x → 50x | Faster Roll |
+| Level 8 | 1.0s → 0.8s | 50x → 80x | Maximum Roll Level |
+
+### Remaining V2.0 planning
+- Define New Year event activities, event currency/rewards, and event duration before implementation.
+- Set rarity, exact Roll odds, names, values, and collection entries for all 60 Brainrots.
+- Review Garden progression and income balance against the new Brainrot values.
+- Add quests/achievements only if they fit the New Year event scope and timeline.
 - Preserve existing player profiles, Money, Inventory, Garden placement, Collection, and Daily Rewards data.
 
-### Major work blocks
-| Phase | Work | Estimate |
-|---|---|---|
-| 1 | V1 stabilization: verify TASK 22 Admin in Studio, check save/load, Garden restore, Money and Roll; fix release-blocking bugs | 2–3 days |
-| 2 | V2 content: add a new Brainrot batch with configured rarity, roll odds, collection entries, and balanced values | 2–3 days |
-| 3 | Garden progression: add a meaningful Garden upgrade/expansion path and ensure income scales safely | 2–3 days |
-| 4 | Player goals: add repeatable quests/achievements that reward existing Money or controlled progression rewards | 2–3 days |
-| 5 | Major progression feature: design and implement a Rebirth/Prestige loop only after economy and save schema are reviewed | 3–4 days |
-| 6 | Mobile/UI polish: test Bag, Sell, Roll, Garden, Book, Daily and Admin on phone-sized layouts | 2 days |
-| 7 | Full QA, economy exploit checks, save migration tests, trailer/screenshots, release notes, publish V2.0 | 3–4 days |
+### Release sequence
+1. Verify TASK 22 Admin and V1 save/load stability.
+2. Implement and test Roll Level 4–8 and Auto Roll.
+3. Add 58 regular Brainrots and 2 Secret Brainrots.
+4. Build the New Year event content and UI.
+5. Test mobile/PC, progression, economy exploits, and save migration.
+6. Prepare trailer/release notes and publish V2.0 only after Studio testing passes.
 
 ### Scope rules
-- Target roughly 3–4 weeks of work; small tasks about 1 day, larger systems 2–4 days.
-- Do not add trading in V2.0 unless the core update finishes early; trading requires separate anti-duplication and transaction safety work.
+- Work on the MAIN LuckyBrainrot game.
+- Keep major task names only; no fractional TASK numbering.
 - No V2.0 feature may wipe or silently reset V1 player data.
-- Keep each major task at a major TASK level; avoid fractional task numbering.
-- V2.0 release only after Studio tests pass and a published build is verified.
+- Trading remains out of scope unless the update finishes early and anti-duplication protections are designed.
+- Treat the exact event dates, Secret Brainrot unlock conditions, and Brainrot Roll odds as **not yet specified**.
 
-### Suggested V2.0 headline
-**NEW BRAINROTS • GARDEN PROGRESSION • QUESTS • REBIRTH**
+### V2.0 headline
+**NEW YEAR EVENT • 60 NEW BRAINROTS • ROLL LEVEL 8 • AUTO ROLL**
