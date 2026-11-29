@@ -331,7 +331,7 @@ function rebuildInventory()
         sellAll.Size = UDim2.new(0.49, -3, 0, compact and 40 or 29)
         sellAll.BackgroundColor3 = Color3.fromRGB(190, 95, 65)
         sellAll.BorderSizePixel = 0
-        sellAll.Text = compact and "SELL ALL" or ("SELL ALL  " .. formatMoney(unitSellPrice * item.Value))
+        sellAll.Text = "SELL ALL"
         sellAll.TextColor3 = Color3.fromRGB(255, 255, 255)
         sellAll.TextSize = 11
         sellAll.Font = Enum.Font.GothamBold
@@ -355,7 +355,7 @@ function rebuildInventory()
             task.delay(3, function()
                 if confirmingAll[item.Name] and sellAll.Parent then
                     confirmingAll[item.Name] = nil
-                    sellAll.Text = compact and "SELL ALL" or ("SELL ALL  " .. formatMoney(unitSellPrice * item.Value))
+                    sellAll.Text = "SELL ALL"
                     sellAll.BackgroundColor3 = Color3.fromRGB(190, 95, 65)
                 end
             end)
