@@ -1,0 +1,411 @@
+-- LUCKY BRAINROT TASK 19: MAIN GAME NEW HUD
+-- Reuses existing gameplay toggles and panels. No gameplay or DataStore logic is replaced.
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local mainGui = playerGui:WaitForChild("LuckyBrainrot_MainUI", 30)
+if not mainGui then
+    warn("[TASK 19] LuckyBrainrot_MainUI was not found in PlayerGui.")
+    return
+end
+
+local hudRoot = mainGui:WaitForChild("HUDRoot", 15)
+if not hudRoot then
+    warn("[TASK 19] HUDRoot was not found.")
+    return
+end
+
+local statsPanel = hudRoot:WaitForChild("StatsPanel", 10)
+local luckLabel = hudRoot:WaitForChild("LuckLabel", 10)
+local rollGui = playerGui:WaitForChild("LuckyBrainrot_RollGui", 20)
+local rollContainer = rollGui and rollGui:WaitForChild("RollContainer", 10)
+
+local C = {
+    Panel = Color3.fromRGB(20, 34, 49),
+    Card = Color3.fromRGB(35, 54, 75),
+    Text = Color3.fromRGB(245, 249, 255),
+    Muted = Color3.fromRGB(178, 195, 215),
+    Green = Color3.fromRGB(40, 164, 112),
+    Blue = Color3.fromRGB(62, 116, 190),
+    Purple = Color3.fromRGB(126, 88, 190),
+    Orange = Color3.fromRGB(194, 124, 47),
+    Stroke = Color3.fromRGB(110, 206, 170)
+}
+
+local function formatMoney(value)
+    value = tonumber(value) or 0
+    if value >= 1e12 then
+        return string.format("$%.2fT", value / 1e12)
+    elseif value >= 1e9 then
+        return string.format("$%.2fB", value / 1e9)
+    elseif value >= 1e6 then
+        return string.format("$%.2fM", value / 1e6)
+    elseif value >= 1e3 then
+        return string.format("$%.1fK", value / 1e3)
+    end
+    return "$" .. string.format("%.0f", value)
+end
+
+local function findGui(guiName)
+    return playerGui:FindFirstChild(guiName)
+end
+
+local function findDescendant(parent, name)
+    return parent and parent:FindFirstChild(name, true) or nil
+end
+
+local function getViewport()
+    local camera = Workspace.CurrentCamera
+    return camera and camera.ViewportSize or Vector2.new(1280, 720)
+end
+
+local function findMyGarden()
+    local root = Workspace:FindFirstChild("LuckyBrainrot")
+    local gardens = root and root:FindFirstChild("Gardens")
+    local gardenName = player:GetAttribute("GardenName")
+
+    if not gardens or type(gardenName) ~= "string" then
+        return nil
+    end
+
+    local garden = gardens:FindFirstChild(gardenName)
+    if garden and garden:GetAttribute("OwnerUserId") == player.UserId then
+        return garden
+    end
+    return nil
+end
+
+local function updateStats()
+    if not statsPanel or not statsPanel.Parent then return end
+
+    local moneyText = findDescendant(statsPanel, "MoneyValue")
+    local incomeText = findDescendant(statsPanel, "IncomeValue")
+    local slotsText = findDescendant(statsPanel, "SlotsValue")
+
+    local stats = player:FindFirstChild("leaderstats")
+    local money = stats and stats:FindFirstChild("Money")
+    if moneyText and moneyText:IsA("TextLabel") then
+        moneyText.Text = formatMoney(money and money.Value or 0)
+    end
+
+    local garden = findMyGarden()
+    local income = 0
+    local occupied = 0
+    local totalSlots = 0
+
+    if garden then
+        for _, slot in ipairs(garden:GetChildren()) do
+            if slot:IsA("BasePart") and slot.Name:match("^Slot%d+$") then
+                totalSlots += 1
+                if slot:GetAttribute("Occupied") == true then
+                    occupied += 1
+                    income += math.max(0, tonumber(slot:GetAttribute("MoneyPerSecond")) or 0)
+                end
+            end
+        end
+    end
+
+    if incomeText and incomeText:IsA("TextLabel") then
+        incomeText.Text = "+" .. formatMoney(income) .. "/s"
+    end
+    if slotsText and slotsText:IsA("TextLabel") then
+        slotsText.Text = tostring(occupied) .. "/" .. tostring(totalSlots > 0 and totalSlots or 8)
+        slotsText.TextColor3 = (totalSlots > 0 and occupied >= totalSlots)
+            and Color3.fromRGB(255, 205, 105) or C.Text
+    end
+end
+
+local function updateLuck()
+    if not luckLabel or not luckLabel.Parent then return end
+    local luck = tonumber(player:GetAttribute("RollLuckMultiplier")) or 1
+    luckLabel.Text = "🍀  LUCK  " .. tostring(luck) .. "x"
+end
+
+local buttonSpecs = {
+    {
+        Button = "GardenButton",
+        Gui = "LuckyBrainrot_GardenHUD",
+        Toggle = "GardenOverviewToggle",
+        Text = "🌱  GARDEN",
+        Color = C.Green
+    },
+    {
+        Button = "BookButton",
+        Gui = "LuckyBrainrot_CollectionGui",
+        Toggle = "CollectionToggle",
+        Text = "📖  BOOK",
+        Color = C.Purple
+    },
+    {
+        Button = "BagButton",
+        Gui = "LuckyBrainrot_InventoryGui",
+        Toggle = "InventoryToggle",
+        Text = "🎒  BAG",
+        Color = C.Blue
+    },
+    {
+        Button = "DailyButton",
+        Gui = "LuckyBrainrot_DailyRewardsGui",
+        Toggle = "DailyRewardsToggle",
+        Text = "🎁  DAILY",
+        Color = C.Orange
+    }
+}
+
+local bindings = {}
+
+local function bindExistingToggle(spec)
+    local toggleGui = findGui(spec.Gui)
+    local toggle = findDescendant(toggleGui, spec.Toggle)
+    local button = hudRoot:FindFirstChild(spec.Button)
+
+    if not button or not button:IsA("GuiButton") then
+        return false
+    end
+    if not toggle or not toggle:IsA("GuiButton") then
+        return false
+    end
+
+    bindings[spec.Button] = toggle
+    toggle.Visible = false
+
+    if not button:GetAttribute("Task19ActionBound") then
+        button.Activated:Connect(function()
+            local target = bindings[spec.Button]
+            if target and target.Parent then
+                target:Activate()
+            end
+        end)
+        button:SetAttribute("Task19ActionBound", true)
+    end
+
+    return true
+end
+
+local upgradeGui = findGui("LuckyBrainrot_UpgradeGui")
+local upgradePanel = findDescendant(upgradeGui, "UpgradePanel")
+local upgradeButton = hudRoot:FindFirstChild("UpgradeButton")
+
+if upgradeButton and upgradeButton:IsA("GuiButton") and upgradePanel then
+    if not upgradeButton:GetAttribute("Task19ActionBound") then
+        upgradeButton.Activated:Connect(function()
+            upgradePanel.Visible = not upgradePanel.Visible
+        end)
+        upgradeButton:SetAttribute("Task19ActionBound", true)
+    end
+end
+
+local upgradeClose = upgradePanel and upgradePanel:FindFirstChild("Task19CloseButton")
+if upgradeClose and upgradeClose:IsA("GuiButton") then
+    upgradeClose.Activated:Connect(function()
+        upgradePanel.Visible = false
+    end)
+end
+
+local function applyLayout()
+    local view = getViewport()
+    local touch = UserInputService.TouchEnabled
+    local phone = view.X < 700
+    local tablet = touch and not phone or (not touch and view.X < 1000)
+
+    local buttonWidth, buttonHeight, xMargin, textSize
+    local statsWidth, statsHeight, statsBottom
+    local luckWidth, luckHeight, luckTop
+    local rollWidth, rollHeight, rollBottom
+
+    if phone then
+        buttonWidth, buttonHeight, xMargin, textSize = 104, 42, 9, 11
+        statsWidth, statsHeight, statsBottom = 190, 58, 72
+        luckWidth, luckHeight, luckTop = 116, 34, 10
+        rollWidth, rollHeight, rollBottom = 150, 60, 8
+    elseif tablet then
+        buttonWidth, buttonHeight, xMargin, textSize = 132, 48, 16, 12
+        statsWidth, statsHeight, statsBottom = 270, 66, 88
+        luckWidth, luckHeight, luckTop = 140, 40, 14
+        rollWidth, rollHeight, rollBottom = 220, 78, 12
+    else
+        buttonWidth, buttonHeight, xMargin, textSize = 154, 50, 18, 13
+        statsWidth, statsHeight, statsBottom = 350, 76, 18
+        luckWidth, luckHeight, luckTop = 164, 44, 16
+        rollWidth, rollHeight, rollBottom = 270, 90, 16
+    end
+
+    for _, spec in ipairs(buttonSpecs) do
+        local button = hudRoot:FindFirstChild(spec.Button)
+        if button and button:IsA("TextButton") then
+            button.Size = UDim2.fromOffset(buttonWidth, buttonHeight)
+            button.TextSize = textSize
+            button.Font = Enum.Font.GothamBold
+            button.TextColor3 = C.Text
+            button.BackgroundColor3 = spec.Color
+            button.BackgroundTransparency = 0
+            button.BorderSizePixel = 0
+            button.AutoButtonColor = true
+            button.ZIndex = 20
+
+            if spec.Button == "GardenButton" then
+                button.AnchorPoint = Vector2.new(0, 0.5)
+                button.Position = UDim2.new(0, xMargin, 0.42, 0)
+            elseif spec.Button == "BookButton" then
+                button.AnchorPoint = Vector2.new(0, 0.5)
+                button.Position = UDim2.new(0, xMargin, 0.54, 0)
+            elseif spec.Button == "BagButton" then
+                button.AnchorPoint = Vector2.new(1, 0.5)
+                button.Position = UDim2.new(1, -xMargin, 0.42, 0)
+            elseif spec.Button == "DailyButton" then
+                button.AnchorPoint = Vector2.new(1, 0.5)
+                button.Position = UDim2.new(1, -xMargin, 0.54, 0)
+            end
+        end
+    end
+
+    if upgradeButton and upgradeButton:IsA("TextButton") then
+        upgradeButton.AnchorPoint = Vector2.new(1, 0.5)
+        upgradeButton.Position = UDim2.new(1, -xMargin, 0.67, 0)
+        upgradeButton.Size = UDim2.fromOffset(buttonWidth, buttonHeight)
+        upgradeButton.TextSize = textSize
+        upgradeButton.Font = Enum.Font.GothamBold
+        upgradeButton.TextColor3 = C.Text
+        upgradeButton.BackgroundColor3 = C.Purple
+        upgradeButton.BackgroundTransparency = 0
+        upgradeButton.BorderSizePixel = 0
+        upgradeButton.ZIndex = 20
+    end
+
+    if statsPanel then
+        statsPanel.AnchorPoint = Vector2.new(0, 1)
+        statsPanel.Position = UDim2.new(0, xMargin, 1, -statsBottom)
+        statsPanel.Size = UDim2.fromOffset(statsWidth, statsHeight)
+        statsPanel.ZIndex = 10
+    end
+
+    if luckLabel then
+        luckLabel.AnchorPoint = Vector2.new(1, 0)
+        luckLabel.Position = UDim2.new(1, -xMargin, 0, luckTop)
+        luckLabel.Size = UDim2.fromOffset(luckWidth, luckHeight)
+        luckLabel.TextSize = textSize + 2
+        luckLabel.ZIndex = 20
+    end
+
+    if rollContainer then
+        rollContainer.AnchorPoint = Vector2.new(0.5, 1)
+        rollContainer.Position = UDim2.new(0.5, 0, 1, -rollBottom)
+        rollContainer.Size = UDim2.fromOffset(rollWidth, rollHeight)
+    end
+end
+
+local panelGuiNames = {
+    "LuckyBrainrot_GardenHUD",
+    "LuckyBrainrot_InventoryGui",
+    "LuckyBrainrot_CollectionGui",
+    "LuckyBrainrot_DailyRewardsGui",
+    "LuckyBrainrot_UpgradeGui"
+}
+
+local panelNames = {
+    "GardenOverviewPanel",
+    "InventoryPanel",
+    "CollectionPanel",
+    "DailyRewardsPanel",
+    "UpgradePanel"
+}
+
+local function anyPanelOpen()
+    for _, guiName in ipairs(panelGuiNames) do
+        local screenGui = findGui(guiName)
+        if screenGui then
+            for _, panelName in ipairs(panelNames) do
+                local panel = findDescendant(screenGui, panelName)
+                if panel and panel:IsA("GuiObject") and panel.Visible then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+local function applyModalVisibility()
+    local open = anyPanelOpen()
+    if hudRoot then
+        hudRoot.Visible = not open
+    end
+    if rollGui then
+        rollGui.Enabled = not open
+    end
+end
+
+-- Wait for the existing GUI LocalScripts to create their toggles.
+for _, spec in ipairs(buttonSpecs) do
+    local deadline = os.clock() + 25
+    local connected = false
+
+    repeat
+        connected = bindExistingToggle(spec)
+        if not connected then
+            task.wait(0.25)
+        end
+    until connected or os.clock() >= deadline
+
+    if not connected then
+        warn("[TASK 19] Existing toggle not found:", spec.Gui, spec.Toggle)
+    end
+end
+
+-- Keep all working panels, but make their original GUI containers persistent.
+for _, guiName in ipairs(panelGuiNames) do
+    local screenGui = findGui(guiName)
+    if screenGui then
+        screenGui.ResetOnSpawn = false
+    end
+end
+
+local oldGardenGui = findGui("LuckyBrainrot_GardenHUD")
+local oldHudContainer = findDescendant(oldGardenGui, "HUDContainer")
+if oldHudContainer and oldHudContainer:IsA("GuiObject") then
+    oldHudContainer.Visible = false
+end
+
+-- Apply responsive layout and update the live stats.
+applyLayout()
+updateStats()
+updateLuck()
+applyModalVisibility()
+
+if Workspace.CurrentCamera then
+    Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(applyLayout)
+end
+Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+    local camera = Workspace.CurrentCamera
+    if camera then
+        camera:GetPropertyChangedSignal("ViewportSize"):Connect(applyLayout)
+    end
+    task.defer(applyLayout)
+end)
+UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(applyLayout)
+
+player:GetAttributeChangedSignal("GardenName"):Connect(updateStats)
+player:GetAttributeChangedSignal("RollLuckMultiplier"):Connect(updateLuck)
+player:GetAttributeChangedSignal("RollUpgradeLevel"):Connect(updateLuck)
+
+local stats = player:FindFirstChild("leaderstats")
+local money = stats and stats:FindFirstChild("Money")
+if money then
+    money:GetPropertyChangedSignal("Value"):Connect(updateStats)
+end
+
+task.spawn(function()
+    while playerGui.Parent do
+        updateStats()
+        updateLuck()
+        applyModalVisibility()
+        task.wait(0.25)
+    end
+end)
+
+print("[LUCKY BRAINROT] TASK 19 NEW UI READY")
+
