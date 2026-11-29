@@ -2,6 +2,7 @@
 
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
+local EconomyConfig = require(RS:WaitForChild("LuckyBrainrot_EconomyConfig"))
 
 local remotes = RS:WaitForChild("LuckyBrainrotRemotes")
 local RollRemote = remotes:WaitForChild("RollBrainrot")
@@ -10,7 +11,7 @@ local DataRemote = remotes:WaitForChild("GetRollData")
 
 local rng = Random.new()
 local lastRoll = {}
-local ROLL_COOLDOWN = 5
+local ROLL_COOLDOWN = EconomyConfig.RollCooldownSeconds
 
 local function isPlayerDataReady(player)
     if player:GetAttribute("DataLoaded") ~= true then
@@ -91,8 +92,8 @@ local Brainrots = {
     }
 }
 
-local UpgradeCosts = {5000, 100000, 2000000}
-local LuckLevels = {1, 2, 5, 10}
+local UpgradeCosts = EconomyConfig.UpgradeCosts
+local LuckLevels = EconomyConfig.LuckLevels
 
 -- PLAYER DATA
 local function setupPlayer(player)
