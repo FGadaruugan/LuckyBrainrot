@@ -7,12 +7,13 @@ This roadmap applies to the MAIN LuckyBrainrot game, not the separate New Experi
 | 15 | Garden Restore | Previous task |
 | 16 | Daily Rewards | Previous task |
 | 17 | Mobile UI Optimization | Previous task |
-| 18 | Economy & Game Balance | Current sequence before the UI rework |
-| 19 | New UI | NEXT — rebuild the main game's UI |
+| 18 | Economy & Game Balance | Implementation saved to GitHub; Studio installation and playtesting pending |
+| 19 | New UI | Next — rebuild the main game's UI |
 | 22 | Deferred Systems & Release Work | Previous TASK 19 Admin System, TASK 20 Bug Fix & Full Testing, and TASK 21 Final Polish & Release are postponed/combined under TASK 22 |
 
 ## Important project rules
 - Continue with the MAIN LuckyBrainrot game.
+- Finish and verify TASK 18 before starting TASK 19.
 - TASK 19 is **New UI**.
 - Do not use TASK 19 for Admin System.
 - The old TASK 19, TASK 20, and TASK 21 scope is postponed/combined into TASK 22.
