@@ -1,464 +1,378 @@
+-- LUCKY BRAINROT TASK 19: NEW BAG + SELL UI
+-- Uses the existing inventory values and SellBrainrot RemoteFunction.
+-- No DataStore or server-side sale logic is replaced.
+
 local Players = game:GetService("Players")
-local RS = game:GetService("ReplicatedStorage")
-local EconomyConfig = require(RS:WaitForChild("LuckyBrainrot_EconomyConfig"))
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
-local remotes = RS:WaitForChild("LuckyBrainrotRemotes")
-
+local EconomyConfig = require(ReplicatedStorage:WaitForChild("LuckyBrainrot_EconomyConfig"))
+local remotes = ReplicatedStorage:WaitForChild("LuckyBrainrotRemotes")
 local SelectRemote = remotes:WaitForChild("SelectBrainrot")
 local MessageRemote = remotes:WaitForChild("PlacementMessage")
 local SellRemote = remotes:WaitForChild("SellBrainrot")
 
 local gui = script.Parent
 local toggle = gui:WaitForChild("InventoryToggle")
-local panel = gui:WaitForChild("InventoryPanel")
-local list = panel:WaitForChild("ItemList")
-local selectedLabel = panel:WaitForChild("SelectedLabel")
+local bagMain = gui:WaitForChild("BagMain")
+local sellMain = gui:WaitForChild("SellMain")
+local bagList = bagMain:WaitForChild("ItemList")
+local selectedLabel = bagMain:WaitForChild("SelectedLabel")
+local bagSubtitle = bagMain:WaitForChild("Subtitle")
+local sellList = sellMain:WaitForChild("SellList")
+local sellStatus = sellMain:WaitForChild("StatusLabel")
 
-local selectedId = nil
-local selectedName = nil
-local inventory = nil
-local folderConnections = {}
-local itemConnections = {}
-local messageVersion = 0
-local sellBusy = {}
-local confirmingAll = {}
-local rebuildInventory
+local selectedId, selectedName, inventory, rebuildInventory
+local folderConnections, itemConnections = {}, {}
+local sellBusy, confirmingAll = {}, {}
 
 local RarityColors = {
-    Common = Color3.fromRGB(170, 180, 195),
-    Uncommon = Color3.fromRGB(95, 205, 130),
-    Rare = Color3.fromRGB(85, 165, 255),
-    Epic = Color3.fromRGB(175, 105, 255),
-    Legendary = Color3.fromRGB(255, 180, 70),
-    Mythic = Color3.fromRGB(255, 95, 145),
-    Secret = Color3.fromRGB(225, 90, 240),
-    Celestial = Color3.fromRGB(255, 220, 90)
+    Common = Color3.fromRGB(170,180,195), Uncommon = Color3.fromRGB(95,205,130),
+    Rare = Color3.fromRGB(85,165,255), Epic = Color3.fromRGB(175,105,255),
+    Legendary = Color3.fromRGB(255,180,70), Mythic = Color3.fromRGB(255,95,145),
+    Secret = Color3.fromRGB(225,90,240), Celestial = Color3.fromRGB(255,220,90)
 }
-
 local DefaultMeta = {
-    NoobiniPizzanini = {Emoji = "🍕", Rarity = "Common", Odds = 2},
-    LiriliLarila = {Emoji = "🐘", Rarity = "Uncommon", Odds = 4},
-    BrrBrrPatapim = {Emoji = "🌳", Rarity = "Rare", Odds = 8},
-    TralaleroTralala = {Emoji = "🦈", Rarity = "Epic", Odds = 16},
-    BombardiroCrocodilo = {Emoji = "🐊", Rarity = "Legendary", Odds = 32},
-    CappuccinoAssassino = {Emoji = "☕", Rarity = "Mythic", Odds = 64},
-    TungTungTungSahur = {Emoji = "🥁", Rarity = "Secret", Odds = 128},
-    TrippiTroppi = {Emoji = "🦐", Rarity = "Celestial", Odds = 256}
+    NoobiniPizzanini = {Emoji="🍕",Rarity="Common",Odds=2},
+    LiriliLarila = {Emoji="🐘",Rarity="Uncommon",Odds=4},
+    BrrBrrPatapim = {Emoji="🌳",Rarity="Rare",Odds=8},
+    TralaleroTralala = {Emoji="🦈",Rarity="Epic",Odds=16},
+    BombardiroCrocodilo = {Emoji="🐊",Rarity="Legendary",Odds=32},
+    CappuccinoAssassino = {Emoji="☕",Rarity="Mythic",Odds=64},
+    TungTungTungSahur = {Emoji="🥁",Rarity="Secret",Odds=128},
+    TrippiTroppi = {Emoji="🦐",Rarity="Celestial",Odds=256}
 }
-
 local SellValues = EconomyConfig.SellValues
 
-local function isCompactLayout()
-    local camera = workspace.CurrentCamera
-    local viewport = camera and camera.ViewportSize or Vector2.new(1280, 720)
-    return UserInputService.TouchEnabled or viewport.X <= 620
+local function viewport()
+    local camera = Workspace.CurrentCamera
+    return camera and camera.ViewportSize or Vector2.new(1280,720)
 end
-
-local function formatMoney(value)
+local function compact()
+    local v = viewport()
+    return UserInputService.TouchEnabled or v.X < 700
+end
+local function moneyText(value)
     value = tonumber(value) or 0
-
-    if value >= 1e9 then
-        return string.format("$%.2fB", value / 1e9)
-    elseif value >= 1e6 then
-        return string.format("$%.2fM", value / 1e6)
-    elseif value >= 1e3 then
-        return string.format("$%.2fK", value / 1e3)
-    end
-
-    return "$" .. string.format("%.0f", value)
+    if value >= 1e12 then return string.format("$%.2fT",value/1e12) end
+    if value >= 1e9 then return string.format("$%.2fB",value/1e9) end
+    if value >= 1e6 then return string.format("$%.2fM",value/1e6) end
+    if value >= 1e3 then return string.format("$%.1fK",value/1e3) end
+    return "$"..string.format("%.0f",value)
 end
-
-local function setSelectedText(text, color)
-    messageVersion += 1
-    selectedLabel.Text = text
-    if color then
-        selectedLabel.TextColor3 = color
+local function corner(object,radius)
+    local c=object:FindFirstChild("Task19RuntimeCorner")
+    if not c then c=Instance.new("UICorner"); c.Name="Task19RuntimeCorner"; c.Parent=object end
+    c.CornerRadius=UDim.new(0,radius)
+end
+local function stroke(object,color,thickness)
+    local s=object:FindFirstChild("Task19RuntimeStroke")
+    if not s then s=Instance.new("UIStroke"); s.Name="Task19RuntimeStroke"; s.Parent=object end
+    s.Color=color; s.Thickness=thickness or 1; s.Transparency=0.18
+end
+local function label(parent,name,text,pos,size,textSize,color,font)
+    local x=Instance.new("TextLabel")
+    x.Name=name; x.Position=pos; x.Size=size; x.BackgroundTransparency=1
+    x.BorderSizePixel=0; x.Text=text; x.TextColor3=color or Color3.fromRGB(240,246,255)
+    x.TextSize=textSize or 14; x.Font=font or Enum.Font.Gotham
+    x.TextWrapped=true; x.TextXAlignment=Enum.TextXAlignment.Left
+    x.TextYAlignment=Enum.TextYAlignment.Center; x.Parent=parent
+    return x
+end
+local function button(parent,name,text,pos,size,color)
+    local x=Instance.new("TextButton")
+    x.Name=name; x.Position=pos; x.Size=size; x.BackgroundColor3=color
+    x.BorderSizePixel=0; x.AutoButtonColor=true; x.Text=text
+    x.TextColor3=Color3.new(1,1,1); x.TextSize=compact() and 10 or 11
+    x.Font=Enum.Font.GothamBold; x.Parent=parent; corner(x,8)
+    return x
+end
+local function clearRows(list,prefix)
+    for _,child in ipairs(list:GetChildren()) do
+        if child:IsA("GuiObject") and child.Name:sub(1,#prefix)==prefix then child:Destroy() end
     end
 end
-
-local function restoreSelectionLabel()
-    if selectedId and selectedName then
-        local selectedItem = inventory and inventory:FindFirstChild(selectedId)
-        local count = selectedItem and selectedItem:IsA("IntValue")
-            and selectedItem.Value or 0
-
-        selectedLabel.Text = "Selected: " .. selectedName .. "  x" .. count
-        selectedLabel.TextColor3 = Color3.fromRGB(120, 235, 165)
-    else
-        selectedLabel.Text = "Selected: None"
-        selectedLabel.TextColor3 = Color3.fromRGB(220, 225, 235)
-    end
+local function empty(list,name,text)
+    local x=Instance.new("TextLabel")
+    x.Name=name; x.Size=UDim2.new(1,-8,0,78); x.BackgroundTransparency=1
+    x.Text=text; x.TextColor3=Color3.fromRGB(174,191,211)
+    x.TextSize=compact() and 12 or 14; x.Font=Enum.Font.GothamSemibold
+    x.TextWrapped=true; x.Parent=list
 end
-
-local function showStatus(text, color)
-    setSelectedText(text, color)
-    local version = messageVersion
-
-    task.delay(2.5, function()
-        if messageVersion == version and selectedLabel.Parent then
-            restoreSelectionLabel()
+local function itemsNow()
+    local items={}
+    if inventory then
+        for _,item in ipairs(inventory:GetChildren()) do
+            if item:IsA("IntValue") and item.Value>0 then table.insert(items,item) end
         end
+    end
+    table.sort(items,function(a,b)
+        return (a:GetAttribute("DisplayName") or a.Name)<(b:GetAttribute("DisplayName") or b.Name)
     end)
+    return items
 end
-
-local function clearGeneratedItems()
-    for _, child in ipairs(list:GetChildren()) do
-        if child:IsA("GuiObject")
-            and (
-                child.Name:match("^ItemCard_")
-                or child.Name:match("^ItemRow_")
-                or child.Name == "EmptyLabel"
-            ) then
-            child:Destroy()
-        end
-    end
+local function metadata(item)
+    local d=DefaultMeta[item.Name] or {}
+    local name=item:GetAttribute("DisplayName") or item.Name
+    local rarity=item:GetAttribute("Rarity") or d.Rarity or "Common"
+    local odds=item:GetAttribute("Odds") or d.Odds or "?"
+    local emoji=item:GetAttribute("Emoji") or d.Emoji or "🧩"
+    local income=math.max(0,tonumber(item:GetAttribute("MoneyPerSecond")) or 0)
+    local price=SellValues[item.Name] or math.max(1,math.floor(income*(EconomyConfig.SellMultiplier or 1)))
+    return name,rarity,odds,emoji,income,price
 end
-
-local function clearConnections()
-    for _, connection in ipairs(folderConnections) do
-        connection:Disconnect()
-    end
-    table.clear(folderConnections)
-
-    for item, itemList in pairs(itemConnections) do
-        for _, connection in ipairs(itemList) do
-            connection:Disconnect()
-        end
-        itemConnections[item] = nil
+local function updateSelection()
+    if selectedId and selectedName then
+        local item=inventory and inventory:FindFirstChild(selectedId)
+        local n=item and item:IsA("IntValue") and item.Value or 0
+        selectedLabel.Text="SELECTED  •  "..selectedName.."  x"..n
+        selectedLabel.TextColor3=Color3.fromRGB(122,237,174)
+    else
+        selectedLabel.Text="SELECT A BRAINROT TO PLACE"
+        selectedLabel.TextColor3=Color3.fromRGB(184,199,219)
     end
 end
-
-local function connectItem(item)
-    if not item:IsA("IntValue") or itemConnections[item] then
-        return
+local function setStatus(text,color)
+    sellStatus.Text=tostring(text)
+    sellStatus.TextColor3=color or Color3.fromRGB(220,231,245)
+end
+local function sellItem(id,mode)
+    if sellBusy[id] then return end
+    sellBusy[id]=true
+    local ok,response=pcall(function() return SellRemote:InvokeServer(id,mode) end)
+    sellBusy[id]=nil
+    if not ok or type(response)~="table" then
+        setStatus("SELL FAILED — SERVER ERROR",Color3.fromRGB(255,115,115)); return
     end
+    if response.Success then
+        setStatus("SOLD x"..tostring(response.Amount).."   +"..moneyText(response.Total),Color3.fromRGB(112,244,164))
+        if rebuildInventory then rebuildInventory() end
+    else
+        setStatus(tostring(response.Message or "SELL FAILED"),Color3.fromRGB(255,151,116))
+    end
+end
+local function selectItem(item)
+    selectedId=item.Name; selectedName=item:GetAttribute("DisplayName") or item.Name
+    updateSelection(); SelectRemote:FireServer(item.Name)
+    if rebuildInventory then rebuildInventory() end
+end
 
-    local itemList = {}
-    itemConnections[item] = itemList
+local function renderBag(items)
+    clearRows(bagList,"BagRow_")
+    local copies=0
+    for _,item in ipairs(items) do copies+=item.Value end
+    bagSubtitle.Text=string.format("%d TYPES  •  %d BRAINROTS OWNED",#items,copies)
+    if #items==0 then empty(bagList,"BagRow_Empty","YOUR BAG IS EMPTY\nGo to ROLL and find your first Brainrot!"); return end
 
-    table.insert(itemList, item:GetPropertyChangedSignal("Value"):Connect(function()
-        if selectedId == item.Name and item.Value <= 0 then
-            selectedId = nil
-            selectedName = nil
-            setSelectedText("Selected: None", Color3.fromRGB(220, 225, 235))
-        end
+    local isSmall=compact()
+    for i,item in ipairs(items) do
+        local name,rarity,odds,emoji,income=metadata(item)
+        local selected=selectedId==item.Name
+        local rarityColor=RarityColors[rarity] or RarityColors.Common
+        local row=Instance.new("Frame")
+        row.Name="BagRow_"..item.Name; row.LayoutOrder=i
+        row.Size=UDim2.new(1,-8,0,isSmall and 78 or 82)
+        row.BackgroundColor3=selected and Color3.fromRGB(37,100,79) or Color3.fromRGB(35,52,73)
+        row.BorderSizePixel=0; row.Parent=bagList; corner(row,10)
+        stroke(row,selected and Color3.fromRGB(104,237,159) or rarityColor,selected and 2 or 1)
 
-        task.defer(function()
-            if inventory then
-                rebuildInventory()
+        local plate=Instance.new("Frame")
+        plate.Name="ItemIconPlate"; plate.Position=UDim2.fromOffset(9,10)
+        plate.Size=UDim2.fromOffset(isSmall and 48 or 54,isSmall and 48 or 54)
+        plate.BackgroundColor3=Color3.fromRGB(50,70,95); plate.BorderSizePixel=0
+        plate.Parent=row; corner(plate,10)
+        local icon=label(plate,"Icon",emoji,UDim2.fromScale(0,0),UDim2.fromScale(1,1),
+            isSmall and 23 or 26,Color3.new(1,1,1),Enum.Font.GothamBlack)
+        icon.TextXAlignment=Enum.TextXAlignment.Center
+
+        local left=isSmall and 64 or 72
+        local width=isSmall and -150 or -180
+        local title=label(row,"ItemName",name.."  x"..item.Value,
+            UDim2.fromOffset(left,8),UDim2.new(1,width,0,24),isSmall and 12 or 14,
+            Color3.fromRGB(246,249,255),Enum.Font.GothamBold)
+        title.TextTruncate=Enum.TextTruncate.AtEnd
+        local detail=label(row,"ItemDetails",string.upper(rarity).."  •  BASE 1 in "..tostring(odds).."  •  "..moneyText(income).."/s each",
+            UDim2.fromOffset(left,34),UDim2.new(1,width,0,28),isSmall and 9 or 10,
+            rarityColor,Enum.Font.GothamSemibold)
+        detail.TextTruncate=Enum.TextTruncate.AtEnd
+
+        local choose=button(row,"SelectButton",selected and "SELECTED" or "SELECT",
+            UDim2.new(1,isSmall and -80 or -96,0.5,-15),
+            UDim2.fromOffset(isSmall and 72 or 88,30),
+            selected and Color3.fromRGB(39,147,100) or Color3.fromRGB(57,112,180))
+        choose.Activated:Connect(function() selectItem(item) end)
+    end
+end
+
+local function renderSell(items)
+    clearRows(sellList,"SellRow_")
+    if #items==0 then empty(sellList,"SellRow_Empty","NOTHING TO SELL\nFind Brainrots from the ROLL button first."); return end
+    local isSmall=compact()
+    for i,item in ipairs(items) do
+        local name,rarity,odds,emoji,income,price=metadata(item)
+        local rarityColor=RarityColors[rarity] or RarityColors.Common
+        local row=Instance.new("Frame")
+        row.Name="SellRow_"..item.Name; row.LayoutOrder=i
+        row.Size=UDim2.new(1,-8,0,isSmall and 116 or 120)
+        row.BackgroundColor3=Color3.fromRGB(35,52,73); row.BorderSizePixel=0
+        row.Parent=sellList; corner(row,10); stroke(row,rarityColor,1)
+
+        local plate=Instance.new("Frame")
+        plate.Name="ItemIconPlate"; plate.Position=UDim2.fromOffset(9,9)
+        plate.Size=UDim2.fromOffset(isSmall and 42 or 48,isSmall and 42 or 48)
+        plate.BackgroundColor3=Color3.fromRGB(50,70,95); plate.BorderSizePixel=0
+        plate.Parent=row; corner(plate,9)
+        local icon=label(plate,"Icon",emoji,UDim2.fromScale(0,0),UDim2.fromScale(1,1),
+            isSmall and 21 or 24,Color3.new(1,1,1),Enum.Font.GothamBlack)
+        icon.TextXAlignment=Enum.TextXAlignment.Center
+
+        local left=isSmall and 60 or 68
+        local width=isSmall and -72 or -84
+        local title=label(row,"ItemName",name.."  x"..item.Value,
+            UDim2.fromOffset(left,7),UDim2.new(1,width,0,22),isSmall and 11 or 13,
+            Color3.fromRGB(246,249,255),Enum.Font.GothamBold)
+        title.TextTruncate=Enum.TextTruncate.AtEnd
+        local detail=label(row,"SellPrice",string.upper(rarity).."  •  "..moneyText(price).." EACH",
+            UDim2.fromOffset(left,30),UDim2.new(1,width,0,20),isSmall and 9 or 10,
+            rarityColor,Enum.Font.GothamSemibold)
+        detail.TextTruncate=Enum.TextTruncate.AtEnd
+
+        local one=button(row,"SellOneButton","SELL 1  •  "..moneyText(price),
+            UDim2.new(0,9,1,-48),UDim2.new(0.5,-12,0,38),Color3.fromRGB(39,148,101))
+        one.Activated:Connect(function() sellItem(item.Name,"One") end)
+
+        local all=button(row,"SellAllButton",confirmingAll[item.Name] and "CONFIRM ALL?" or "SELL ALL  x"..item.Value,
+            UDim2.new(0.5,3,1,-48),UDim2.new(0.5,-12,0,38),
+            confirmingAll[item.Name] and Color3.fromRGB(190,65,65) or Color3.fromRGB(184,99,54))
+        all.Activated:Connect(function()
+            if confirmingAll[item.Name] then
+                confirmingAll[item.Name]=nil; sellItem(item.Name,"All"); return
             end
-        end)
-    end))
-
-    for _, attributeName in ipairs({
-        "DisplayName", "Rarity", "Odds", "MoneyPerSecond", "Emoji"
-    }) do
-        table.insert(itemList, item:GetAttributeChangedSignal(attributeName):Connect(function()
-            task.defer(function()
-                if inventory then
-                    rebuildInventory()
+            confirmingAll[item.Name]=true
+            all.Text="CONFIRM ALL?"; all.BackgroundColor3=Color3.fromRGB(190,65,65)
+            task.delay(3,function()
+                if confirmingAll[item.Name] and all.Parent then
+                    confirmingAll[item.Name]=nil
+                    all.Text="SELL ALL  x"..tostring(item.Value)
+                    all.BackgroundColor3=Color3.fromRGB(184,99,54)
                 end
             end)
+        end)
+    end
+end
+
+rebuildInventory=function()
+    local items=itemsNow()
+    if selectedId then
+        local selected=inventory and inventory:FindFirstChild(selectedId)
+        if not selected or not selected:IsA("IntValue") or selected.Value<=0 then
+            selectedId=nil; selectedName=nil
+        end
+    end
+    updateSelection(); renderBag(items); renderSell(items)
+end
+
+local function openBag()
+    bagMain.Visible=true; sellMain.Visible=false
+    if rebuildInventory then rebuildInventory() end
+end
+local function openSell()
+    bagMain.Visible=false; sellMain.Visible=true
+    setStatus("SELECT A BRAINROT TO SELL",Color3.fromRGB(190,208,230))
+    if rebuildInventory then rebuildInventory() end
+end
+local function closePanels()
+    bagMain.Visible=false; sellMain.Visible=false
+end
+
+bagMain:WaitForChild("SellButton").Activated:Connect(openSell)
+bagMain:WaitForChild("CloseButton").Activated:Connect(closePanels)
+sellMain:WaitForChild("BackButton").Activated:Connect(openBag)
+sellMain:WaitForChild("CloseButton").Activated:Connect(closePanels)
+toggle.Activated:Connect(function()
+    if bagMain.Visible or sellMain.Visible then closePanels() else openBag() end
+end)
+MessageRemote.OnClientEvent:Connect(function(text)
+    setStatus(tostring(text),Color3.fromRGB(255,220,135))
+end)
+
+local function clearConnections()
+    for _,connection in ipairs(folderConnections) do connection:Disconnect() end
+    table.clear(folderConnections)
+    for item,connections in pairs(itemConnections) do
+        for _,connection in ipairs(connections) do connection:Disconnect() end
+        itemConnections[item]=nil
+    end
+end
+local function connectItem(item)
+    if not item:IsA("IntValue") or itemConnections[item] then return end
+    local connections={}; itemConnections[item]=connections
+    table.insert(connections,item:GetPropertyChangedSignal("Value"):Connect(function()
+        if rebuildInventory then rebuildInventory() end
+    end))
+    for _,attribute in ipairs({"DisplayName","Rarity","Odds","MoneyPerSecond","Emoji"}) do
+        table.insert(connections,item:GetAttributeChangedSignal(attribute):Connect(function()
+            if rebuildInventory then rebuildInventory() end
         end))
     end
 end
-
-local function selectItem(id, name)
-    selectedId = id
-    selectedName = name
-
-    setSelectedText("Selected: " .. name, Color3.fromRGB(120, 235, 165))
-    SelectRemote:FireServer(id)
-end
-
-local function sellItem(id, mode)
-    if sellBusy[id] then
-        return
-    end
-
-    sellBusy[id] = true
-
-    local ok, response = pcall(function()
-        return SellRemote:InvokeServer(id, mode)
-    end)
-
-    sellBusy[id] = nil
-
-    if not ok or type(response) ~= "table" then
-        showStatus("SELL FAILED - SERVER ERROR", Color3.fromRGB(255, 110, 110))
-        return
-    end
-
-    if response.Success then
-        showStatus(
-            "SOLD x" .. tostring(response.Amount)
-                .. "  +" .. formatMoney(response.Total),
-            Color3.fromRGB(105, 245, 155)
-        )
-    else
-        showStatus(
-            tostring(response.Message or "SELL FAILED"),
-            Color3.fromRGB(255, 145, 110)
-        )
-    end
-end
-
-function rebuildInventory()
-    clearGeneratedItems()
-
-    if not inventory then
-        selectedLabel.Text = "Inventory loading..."
-        return
-    end
-
-    local items = {}
-
-    for _, item in ipairs(inventory:GetChildren()) do
-        if item:IsA("IntValue") and item.Value > 0 then
-            table.insert(items, item)
-        end
-    end
-
-    table.sort(items, function(a, b)
-        local aName = a:GetAttribute("DisplayName") or a.Name
-        local bName = b:GetAttribute("DisplayName") or b.Name
-        return aName < bName
-    end)
-
-    if selectedId then
-        local selectedItem = inventory:FindFirstChild(selectedId)
-
-        if not selectedItem or not selectedItem:IsA("IntValue")
-            or selectedItem.Value <= 0 then
-            selectedId = nil
-            selectedName = nil
-            setSelectedText("Selected: None")
-        end
-    end
-
-    for index, item in ipairs(items) do
-        local meta = DefaultMeta[item.Name] or {}
-        local displayName = item:GetAttribute("DisplayName") or item.Name
-        local rarity = item:GetAttribute("Rarity") or meta.Rarity or "Common"
-        local odds = item:GetAttribute("Odds") or meta.Odds or "?"
-        local emoji = item:GetAttribute("Emoji") or meta.Emoji or "🧩"
-        local income = tonumber(item:GetAttribute("MoneyPerSecond")) or 0
-        local unitSellPrice = SellValues[item.Name] or math.max(1, math.floor(income * EconomyConfig.SellMultiplier))
-        local isSelected = selectedId == item.Name
-        local rarityColor = RarityColors[rarity] or RarityColors.Common
-
-        local row = Instance.new("Frame")
-        row.Name = "ItemRow_" .. item.Name
-        local compact = isCompactLayout()
-        row.Size = UDim2.new(1, -8, 0, compact and 124 or 110)
-        row.BackgroundTransparency = 1
-        row.BorderSizePixel = 0
-        row.LayoutOrder = index
-        row.Parent = list
-
-        local button = Instance.new("TextButton")
-        button.Name = "ItemCard_" .. item.Name
-        button.Size = UDim2.new(1, 0, 0, compact and 72 or 70)
-        button.Position = UDim2.new(0, 0, 0, 0)
-        button.BorderSizePixel = 0
-        button.AutoButtonColor = true
-        button.BackgroundColor3 = isSelected
-            and Color3.fromRGB(42, 112, 88)
-            or Color3.fromRGB(43, 59, 82)
-        button.Text = string.format(
-            "%s  %s  x%d\n%s  •  BASE 1 in %s\n%s/s each  •  %s/s total",
-            emoji,
-            displayName,
-            item.Value,
-            string.upper(rarity),
-            tostring(odds),
-            formatMoney(income),
-            formatMoney(income * item.Value)
-        )
-        button.TextColor3 = Color3.fromRGB(245, 248, 255)
-        button.TextSize = compact and 11 or 13
-        button.Font = Enum.Font.GothamBold
-        button.TextWrapped = true
-        button.TextXAlignment = Enum.TextXAlignment.Left
-        button.TextYAlignment = Enum.TextYAlignment.Center
-        button.Parent = row
-
-        local padding = Instance.new("UIPadding")
-        padding.PaddingLeft = UDim.new(0, compact and 9 or 12)
-        padding.PaddingRight = UDim.new(0, 8)
-        padding.Parent = button
-
-        local corner = Instance.new("UICorner")
-        corner.CornerRadius = UDim.new(0, 9)
-        corner.Parent = button
-
-        local stroke = Instance.new("UIStroke")
-        stroke.Color = isSelected and Color3.fromRGB(110, 245, 170) or rarityColor
-        stroke.Transparency = isSelected and 0.05 or 0.35
-        stroke.Thickness = isSelected and 2 or 1
-        stroke.Parent = button
-
-        button.Activated:Connect(function()
-            selectItem(item.Name, displayName)
-            rebuildInventory()
-        end)
-
-        local sellOne = Instance.new("TextButton")
-        sellOne.Name = "SellOneButton"
-        sellOne.Position = UDim2.new(0, 0, 0, compact and 78 or 76)
-        sellOne.Size = UDim2.new(0.49, -3, 0, compact and 40 or 29)
-        sellOne.BackgroundColor3 = Color3.fromRGB(38, 145, 100)
-        sellOne.BorderSizePixel = 0
-        sellOne.Text = compact and "SELL 1" or ("SELL 1  " .. formatMoney(unitSellPrice))
-        sellOne.TextColor3 = Color3.fromRGB(255, 255, 255)
-        sellOne.TextSize = compact and 12 or 11
-        sellOne.Font = Enum.Font.GothamBold
-        sellOne.Parent = row
-
-        local sellOneCorner = Instance.new("UICorner")
-        sellOneCorner.CornerRadius = UDim.new(0, 7)
-        sellOneCorner.Parent = sellOne
-
-        sellOne.Activated:Connect(function()
-            sellItem(item.Name, "One")
-        end)
-
-        local sellAll = Instance.new("TextButton")
-        sellAll.Name = "SellAllButton"
-        sellAll.Position = UDim2.new(0.51, 3, 0, compact and 78 or 76)
-        sellAll.Size = UDim2.new(0.49, -3, 0, compact and 40 or 29)
-        sellAll.BackgroundColor3 = Color3.fromRGB(190, 95, 65)
-        sellAll.BorderSizePixel = 0
-        sellAll.Text = "SELL ALL"
-        sellAll.TextColor3 = Color3.fromRGB(255, 255, 255)
-        sellAll.TextSize = 11
-        sellAll.Font = Enum.Font.GothamBold
-        sellAll.Parent = row
-
-        local sellAllCorner = Instance.new("UICorner")
-        sellAllCorner.CornerRadius = UDim.new(0, 7)
-        sellAllCorner.Parent = sellAll
-
-        sellAll.Activated:Connect(function()
-            if confirmingAll[item.Name] then
-                confirmingAll[item.Name] = nil
-                sellItem(item.Name, "All")
-                return
-            end
-
-            confirmingAll[item.Name] = true
-            sellAll.Text = "CONFIRM ALL?"
-            sellAll.BackgroundColor3 = Color3.fromRGB(210, 65, 65)
-
-            task.delay(3, function()
-                if confirmingAll[item.Name] and sellAll.Parent then
-                    confirmingAll[item.Name] = nil
-                    sellAll.Text = "SELL ALL"
-                    sellAll.BackgroundColor3 = Color3.fromRGB(190, 95, 65)
-                end
-            end)
-        end)
-    end
-
-    if #items == 0 then
-        local empty = Instance.new("TextLabel")
-        empty.Name = "EmptyLabel"
-        empty.Size = UDim2.new(1, -8, 0, 76)
-        empty.BackgroundTransparency = 1
-        empty.Text = "No Brainrot yet.\nRoll to find your first Brainrot!"
-        empty.TextColor3 = Color3.fromRGB(190, 200, 215)
-        empty.TextSize = 14
-        empty.Font = Enum.Font.GothamBold
-        empty.TextWrapped = true
-        empty.Parent = list
-    end
-
-    if selectedId and selectedName then
-        local selectedItem = inventory:FindFirstChild(selectedId)
-        local count = selectedItem and selectedItem:IsA("IntValue")
-            and selectedItem.Value or 0
-        selectedLabel.Text = "Selected: " .. selectedName .. "  x" .. count
-    elseif selectedLabel.Text == "" or selectedLabel.Text:match("^Selected:") then
-        selectedLabel.Text = "Selected: None"
-        selectedLabel.TextColor3 = Color3.fromRGB(220, 225, 235)
-    end
-end
-
 local function connectInventory(folder)
-    clearConnections()
-    inventory = folder
-
-    table.insert(folderConnections, inventory.ChildAdded:Connect(function(item)
-        connectItem(item)
-        rebuildInventory()
+    clearConnections(); inventory=folder
+    table.insert(folderConnections,inventory.ChildAdded:Connect(function(item)
+        connectItem(item); if rebuildInventory then rebuildInventory() end
     end))
-
-    table.insert(folderConnections, inventory.ChildRemoved:Connect(function(item)
-        local itemList = itemConnections[item]
-        if itemList then
-            for _, connection in ipairs(itemList) do
-                connection:Disconnect()
-            end
-            itemConnections[item] = nil
+    table.insert(folderConnections,inventory.ChildRemoved:Connect(function(item)
+        local connections=itemConnections[item]
+        if connections then
+            for _,connection in ipairs(connections) do connection:Disconnect() end
+            itemConnections[item]=nil
         end
-        rebuildInventory()
+        if rebuildInventory then rebuildInventory() end
     end))
-
-    for _, item in ipairs(inventory:GetChildren()) do
-        connectItem(item)
-    end
-
-    rebuildInventory()
+    for _,item in ipairs(inventory:GetChildren()) do connectItem(item) end
+    if rebuildInventory then rebuildInventory() end
 end
 
-toggle.Activated:Connect(function()
-    panel.Visible = not panel.Visible
-end)
-
-MessageRemote.OnClientEvent:Connect(function(text)
-    showStatus(
-        tostring(text),
-        Color3.fromRGB(255, 220, 135)
-    )
-end)
-
-local existing = player:FindFirstChild("BrainrotInventory")
-
-if existing then
+local existing=player:FindFirstChild("BrainrotInventory")
+if existing and existing:IsA("Folder") then
     connectInventory(existing)
 else
-    table.insert(folderConnections, player.ChildAdded:Connect(function(child)
-        if child.Name == "BrainrotInventory" and child:IsA("Folder") then
-            connectInventory(child)
-        end
+    table.insert(folderConnections,player.ChildAdded:Connect(function(child)
+        if child.Name=="BrainrotInventory" and child:IsA("Folder") then connectInventory(child) end
     end))
 end
 
-if list:IsA("ScrollingFrame") then
-    list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-    list.CanvasSize = UDim2.new(0, 0, 0, 0)
-    list.ScrollBarThickness = 6
+for _,list in ipairs({bagList,sellList}) do
+    if list:IsA("ScrollingFrame") then
+        list.AutomaticCanvasSize=Enum.AutomaticSize.Y
+        list.CanvasSize=UDim2.new(0,0,0,0); list.ScrollBarThickness=5
+        local layout=list:FindFirstChildOfClass("UIListLayout")
+        if not layout then
+            layout=Instance.new("UIListLayout"); layout.SortOrder=Enum.SortOrder.LayoutOrder
+            layout.Padding=UDim.new(0,7); layout.Parent=list
+        end
+    end
 end
 
-local layout = list:FindFirstChildOfClass("UIListLayout")
-if not layout then
-    layout = Instance.new("UIListLayout")
-    layout.SortOrder = Enum.SortOrder.LayoutOrder
-    layout.Padding = UDim.new(0, 7)
-    layout.Parent = list
+local function applyResponsive()
+    local v=viewport()
+    local w,h
+    if UserInputService.TouchEnabled or v.X<700 then w,h=0.94,0.82
+    else w,h=math.min(0.72,600/math.max(v.X,1)),math.min(0.78,560/math.max(v.Y,1)) end
+    for _,frame in ipairs({bagMain,sellMain}) do
+        frame.AnchorPoint=Vector2.new(0.5,0.5)
+        frame.Position=UDim2.fromScale(0.5,0.5)
+        frame.Size=UDim2.new(w,0,h,0)
+    end
 end
-
-local camera = workspace.CurrentCamera
-if camera then
-    camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-        task.defer(function()
-            if inventory then
-                rebuildInventory()
-            end
-        end)
+applyResponsive()
+if Workspace.CurrentCamera then
+    Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+        applyResponsive(); if rebuildInventory then rebuildInventory() end
     end)
 end
+Workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(applyResponsive)
 
-print("[LUCKY BRAINROT] INVENTORY CLIENT TASK 12 MOBILE READY")
+print("[LUCKY BRAINROT] NEW BAG + SELL UI READY")
