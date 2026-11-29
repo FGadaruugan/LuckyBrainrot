@@ -210,6 +210,93 @@ if upgradeClose and upgradeClose:IsA("GuiButton") then
     end)
 end
 
+-- Reposition existing IconPlate objects only. Never create or redesign buttons here.
+local function fixExistingIconPlates(buttonHeight)
+    local actionButtons = {}
+    for _, spec in ipairs(buttonSpecs) do
+        local button = hudRoot:FindFirstChild(spec.Button)
+        if button and button:IsA("GuiButton") then
+            table.insert(actionButtons, button)
+        end
+    end
+    if upgradeButton and upgradeButton:IsA("GuiButton") then
+        table.insert(actionButtons, upgradeButton)
+    end
+
+    local usedPlates = {}
+
+    local function belongsToAnotherButton(candidate, targetButton)
+        for _, otherButton in ipairs(actionButtons) do
+            if otherButton ~= targetButton and candidate:IsDescendantOf(otherButton) then
+                return true
+            end
+        end
+        return false
+    end
+
+    local function nearestLoosePlate(button)
+        local bestPlate = nil
+        local bestDistance = math.huge
+        local buttonCenter = button.AbsolutePosition + button.AbsoluteSize / 2
+
+        for _, candidate in ipairs(hudRoot:GetDescendants()) do
+            if candidate.Name == "IconPlate"
+                and candidate:IsA("GuiObject")
+                and not usedPlates[candidate]
+                and not candidate:IsDescendantOf(button)
+                and not belongsToAnotherButton(candidate, button) then
+
+                local candidateCenter = candidate.AbsolutePosition + candidate.AbsoluteSize / 2
+                local distance = (candidateCenter - buttonCenter).Magnitude
+                if distance < bestDistance then
+                    bestDistance = distance
+                    bestPlate = candidate
+                end
+            end
+        end
+
+        return bestPlate
+    end
+
+    local fixedCount = 0
+    for _, button in ipairs(actionButtons) do
+        local plate = button:FindFirstChild("IconPlate", true)
+        if not (plate and plate:IsA("GuiObject")) then
+            plate = nearestLoosePlate(button)
+        end
+
+        if plate and plate:IsA("GuiObject") then
+            usedPlates[plate] = true
+
+            if plate.Parent ~= button then
+                -- Preserve child appearance; make its position relative to its own button.
+                plate.Parent = button
+            end
+
+            local iconSize = math.max(18, math.min(buttonHeight - 10, 36))
+            plate.AnchorPoint = Vector2.new(0, 0.5)
+            plate.Position = UDim2.new(0, 5, 0.5, 0)
+            plate.Size = UDim2.fromOffset(iconSize, iconSize)
+            plate.Visible = true
+            plate.ZIndex = button.ZIndex + 1
+
+            for _, child in ipairs(plate:GetDescendants()) do
+                if child:IsA("GuiObject") then
+                    child.ZIndex = math.max(child.ZIndex, plate.ZIndex + 1)
+                end
+            end
+
+            fixedCount += 1
+        end
+    end
+
+    if fixedCount > 0 then
+        print("[TASK 19] Existing IconPlates repositioned inside buttons:", fixedCount .. "/" .. #actionButtons)
+    else
+        warn("[TASK 19] No existing IconPlate objects found under HUDRoot; no new plates were created.")
+    end
+end
+
 local function applyLayout()
     local view = getViewport()
     local touch = UserInputService.TouchEnabled
@@ -286,6 +373,9 @@ local function applyLayout()
         upgradeButton.BorderSizePixel = 0
         upgradeButton.ZIndex = 20
     end
+
+    -- Fix only the existing IconPlate objects after button positions and sizes are applied.
+    fixExistingIconPlates(buttonHeight)
 
     if statsPanel then
         statsPanel.AnchorPoint = Vector2.new(0, 1)
