@@ -503,7 +503,7 @@ local function applyLayout()
 
     if phone then
         buttonWidth, buttonHeight, xMargin, textSize = 86, 34, 7, 9
-        statsWidth, statsHeight, statsBottom = 102, 36, 8
+        statsWidth, statsHeight, statsBottom = 110, 40, 8
         statsTitleSize, statsValueSize = 6, 8
         luckWidth, luckHeight, luckTop = 108, 30, 8
         rollWidth, rollHeight, rollBottom = 150, 60, 8
@@ -511,7 +511,7 @@ local function applyLayout()
 
         if view.X < 360 then
             buttonWidth, buttonHeight, xMargin, textSize = 80, 32, 6, 8
-            statsWidth, statsHeight, statsBottom = 90, 32, 7
+            statsWidth, statsHeight, statsBottom = 96, 34, 7
             statsTitleSize, statsValueSize = 5, 7
             luckWidth, luckHeight, luckTop = 100, 28, 7
             rollWidth, rollHeight, rollBottom = 128, 54, 7
@@ -519,7 +519,7 @@ local function applyLayout()
         end
     elseif tablet then
         buttonWidth, buttonHeight, xMargin, textSize = 112, 40, 12, 10
-        statsWidth, statsHeight, statsBottom = 176, 48, 12
+        statsWidth, statsHeight, statsBottom = 184, 50, 12
         statsTitleSize, statsValueSize = 7, 10
         luckWidth, luckHeight, luckTop = 132, 36, 12
         rollWidth, rollHeight, rollBottom = 200, 68, 10
