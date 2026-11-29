@@ -15,7 +15,6 @@ local MessageRemote = remotes:WaitForChild("PlacementMessage")
 local SellRemote = remotes:WaitForChild("SellBrainrot")
 
 local gui = script.Parent
-local toggle = gui:WaitForChild("InventoryToggle")
 local bagMain = gui:WaitForChild("BagMain")
 local sellMain = gui:WaitForChild("SellMain")
 local bagList = bagMain:WaitForChild("ItemList")
@@ -331,9 +330,6 @@ bagMain:WaitForChild("SellButton").Activated:Connect(openSell)
 bagMain:WaitForChild("CloseButton").Activated:Connect(closePanels)
 sellMain:WaitForChild("BackButton").Activated:Connect(openBag)
 sellMain:WaitForChild("CloseButton").Activated:Connect(closePanels)
-toggle.Activated:Connect(function()
-    if bagMain.Visible or sellMain.Visible then closePanels() else openBag() end
-end)
 MessageRemote.OnClientEvent:Connect(function(text)
     setStatus(tostring(text),Color3.fromRGB(255,220,135))
 end)
