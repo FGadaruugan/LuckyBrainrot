@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HttpService = game:GetService("HttpService")
 
 local remotes = ReplicatedStorage:WaitForChild("LuckyBrainrotRemotes")
+local EconomyConfig = require(ReplicatedStorage:WaitForChild("LuckyBrainrot_EconomyConfig"))
 
 local SellRemote = remotes:FindFirstChild("SellBrainrot")
 if not SellRemote then
@@ -20,16 +21,7 @@ assert(
     "LuckyBrainrotRemotes.SellBrainrot must be a RemoteFunction"
 )
 
-local SellValues = {
-    NoobiniPizzanini = 5,
-    LiriliLarila = 15,
-    BrrBrrPatapim = 40,
-    TralaleroTralala = 100,
-    BombardiroCrocodilo = 300,
-    CappuccinoAssassino = 1000,
-    TungTungTungSahur = 3750,
-    TrippiTroppi = 12500
-}
+local SellValues = EconomyConfig.SellValues
 
 local lastSell = {}
 local SELL_COOLDOWN = 0.2
@@ -237,7 +229,7 @@ SellRemote.OnServerInvoke = function(player, brainrotId, sellMode)
         saveCurrentGardenLayout(player, garden)
     end
 
-    money.Value += total
+    local awarded = EconomyConfig.AddMoney(money, total)
 
     print(
         "[LUCKY SELL V2]",
@@ -246,14 +238,14 @@ SellRemote.OnServerInvoke = function(player, brainrotId, sellMode)
         "x" .. tostring(amount),
         "(Inventory " .. tostring(inventoryCount) ..
             ", Garden " .. tostring(placedCount) .. ")",
-        "+$" .. tostring(total)
+        "+$" .. tostring(awarded)
     )
 
     return {
         Success = true,
         Amount = amount,
         UnitPrice = unitPrice,
-        Total = total,
+        Total = awarded,
         Remaining = item and item:IsA("IntValue") and item.Value or 0,
         PlacedRemoved = placedCount,
         Balance = money.Value
