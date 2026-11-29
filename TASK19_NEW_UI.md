@@ -16,8 +16,9 @@ Applies to the **main LuckyBrainrot game**, not the separate New Experience.
 ## Preservation
 
 - Garden, Collection, Daily Rewards, Upgrade, and Roll keep their existing gameplay systems.
-- Bag opens the new **BagMain** screen. The **SELL** button opens **SellMain**, with a Back button returning to BagMain.
-- Bag item selection still calls the existing SelectBrainrot remote; Sell 1 / Sell All call the existing SellBrainrot RemoteFunction.
+- Bag opens the new **BagMain** screen. On mobile, its items use equal-sized square cards in a six-column grid (1–6, then 7–12, and so on).
+- BagMain and SellMain use a more compact mobile window size. The **SELL** button opens **SellMain**, with a Back button returning to BagMain.
+- Bag item selection still calls the existing SelectBrainrot remote; Sell 1 / Sell All call the existing SellBrainrot RemoteFunction. SellMain keeps clear vertical sale rows with separate Sell 1 and Sell All actions.
 - The previous InventoryPanel is hidden, not deleted. The new BagMain and SellMain use the same BrainrotInventory data.
 - Existing gameplay services, sale validation, player data, and DataStore are not reset or replaced.
 - Old mobile/position controllers are disabled (not deleted) so they cannot override the new layout.
