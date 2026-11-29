@@ -53,22 +53,6 @@ local function makeLabel(parent, name, text, position, size, textSize, color, fo
     return label
 end
 
-local toggle = Instance.new("TextButton")
-toggle.Name = "GardenOverviewToggle"
-toggle.AnchorPoint = Vector2.new(1, 0)
-toggle.Position = UDim2.new(1, -18, 0, 96)
-toggle.Size = UDim2.fromOffset(148, 42)
-toggle.BackgroundColor3 = Color3.fromRGB(38, 132, 103)
-toggle.BorderSizePixel = 0
-toggle.Text = "MY GARDEN"
-toggle.TextColor3 = Color3.new(1, 1, 1)
-toggle.TextSize = 14
-toggle.Font = Enum.Font.GothamBold
-toggle.AutoButtonColor = true
-toggle.ZIndex = 20
-toggle.Parent = screenGui
-addCorner(toggle, 10)
-addStroke(toggle, Color3.fromRGB(105, 235, 180), 1.5, 0.15)
 
 local panel = Instance.new("Frame")
 panel.Name = "GardenOverviewPanel"
@@ -381,7 +365,6 @@ local function toggleGardenPanel()
     end
 end
 
-toggle.Activated:Connect(toggleGardenPanel)
 openRequest.Event:Connect(toggleGardenPanel)
 
 closeButton.Activated:Connect(function()
