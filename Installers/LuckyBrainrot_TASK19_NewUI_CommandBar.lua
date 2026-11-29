@@ -86,6 +86,14 @@ content.BackgroundTransparency = 1
 content.BorderSizePixel = 0
 content.ZIndex = 11
 
+-- Hide only the previous visual children inside StatsPanel.
+-- Existing scripts/values remain in place; TASK 19 draws the new live stats cards.
+for _, child in ipairs(statsPanel:GetChildren()) do
+    if child ~= content and child:IsA("GuiObject") then
+        child.Visible = false
+    end
+end
+
 local layout = findOrCreate(content, "Task19Layout", "UIListLayout")
 layout.FillDirection = Enum.FillDirection.Horizontal
 layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
