@@ -30,6 +30,9 @@ Applies to the **main LuckyBrainrot game**, not the separate New Experience.
 - Kept active Garden Overview, Collection, Daily Rewards, Upgrade, Roll, economy, garden placement, and player-data systems.
 - The TASK 17 installer remains as historical setup documentation; do not rerun it after TASK 19.
 
+- Fixed Garden, Book, and Daily HUD actions to use `BindableEvent` requests; no LocalScript calls `GuiButton:Activate()`.
+- The old `LuckyBrainrot_MainUIClient` TASK 17 UI controller is disabled by the cleanup installer to prevent competing HUD layouts.
+
 ## Installation
 
 Run `Installers/LuckyBrainrot_TASK19_NewUI_CommandBar.lua` in Roblox Studio **Edit Mode** using View → Command Bar.
