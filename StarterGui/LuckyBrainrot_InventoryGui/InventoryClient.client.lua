@@ -245,7 +245,7 @@ function rebuildInventory()
         local odds = item:GetAttribute("Odds") or meta.Odds or "?"
         local emoji = item:GetAttribute("Emoji") or meta.Emoji or "🧩"
         local income = tonumber(item:GetAttribute("MoneyPerSecond")) or 0
-        local unitSellPrice = SellValues[item.Name] or math.max(1, math.floor(income * 5))
+        local unitSellPrice = SellValues[item.Name] or math.max(1, math.floor(income * EconomyConfig.SellMultiplier))
         local isSelected = selectedId == item.Name
         local rarityColor = RarityColors[rarity] or RarityColors.Common
 
